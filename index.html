@@ -375,7 +375,9 @@ textarea.copy{width:100%;min-height:96px;border:1px solid var(--line);border-rad
   .stage-chip{bottom:30px;font-size:12px}
   .stage-tools{top:12px;right:10px;flex-direction:row;align-items:center;gap:4px;background:rgba(255,255,255,.92);border-radius:12px;padding:3px;box-shadow:0 4px 14px -6px rgba(16,28,20,.3)}
   .stage-tools button{box-shadow:none;background:transparent}
-  .stage-tools .zlbl{background:transparent;min-width:38px}
+  .stage-tools .zlbl{background:transparent;min-width:34px}
+  .stage-tools > button{width:40px}
+  .stage-tools .navseg button{width:46px}
   .stage-tools .navseg{flex-direction:row;margin:0 4px 0 0;box-shadow:none;background:var(--panel-2)}
   .stage-tools .navseg button{height:44px}
   .stage-tools .navseg button[aria-pressed="true"]{background:var(--chrome)}
@@ -1154,7 +1156,7 @@ let T2 = {s:1, ox:0, oy:0, dpr:1};
 function fit2D(){
   const r = stage.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
   if (cv.width !== Math.round(r.width*dpr) || cv.height !== Math.round(r.height*dpr)){ cv.width = Math.round(r.width*dpr); cv.height = Math.round(r.height*dpr); }
-  const P = poly(), b = bbox(P), pad = CONFIG.wallT + 34, mob = innerWidth <= 860, top = mob ? 68 : 70, bot = mob ? 74 : 56, side = mob ? 14 : 60;
+  const P = poly(), b = bbox(P), pad = CONFIG.wallT + 34, mob = innerWidth <= 860, top = mob ? 92 : 84, bot = mob ? 84 : 70, side = mob ? 40 : 104;   // margen para las medidas de los lados y los botones
   const s0 = Math.min((r.width - 2*side)/(b.w + 2*pad), (r.height - top - bot)/(b.h + 2*pad)), s = s0*UI.zoom;
   const cxw = b.x0 + b.w/2, cyw = b.y0 + b.h/2, midY = (top + r.height - bot)/2;
   T2 = {s:s*dpr, ox:(r.width/2 + UI.pan.x - cxw*s)*dpr, oy:(midY + UI.pan.y - cyw*s)*dpr, dpr, s0, cxw, cyw, midY, W:r.width, H:r.height};
@@ -1234,6 +1236,19 @@ function drawRamps(c, T){
   const d = Math.max(RAMP_D, 5/T.s*T.dpr);
   rampCorners().forEach(k => { const q = cornerPts(k, d); pathPoly(c, q, T); c.fillStyle = col(k.color).hex; c.fill(); c.strokeStyle = '#0d1510'; c.lineWidth = 1.2*T.dpr; c.stroke(); });
 }
+// Medida de cada lado, siempre visible en el plano 2D (fuera de la pared, derecha y legible aunque se gire el plano)
+function drawDims(c, T, P, id){
+  const px = 1/T.s*T.dpr, wall = S.mode === 'garage' ? CONFIG.wallT*2 + 2 : 0, extra = id === 'ramps' ? 58 : 20;
+  c.save(); c.font = `700 ${12*T.dpr}px Manrope, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  P.forEach((_, i) => { const e = edgeInfo(P, i); if (e.len*T.s < 24*T.dpr) return;
+    const off = wall + extra*px, [X, Y] = W2S(e.mx + e.nx*off, e.my + e.ny*off, T), t = fmt(e.len);
+    let a = Math.atan2(e.dy, e.dx) + (UI.rot || 0); while (a > Math.PI/2) a -= Math.PI; while (a <= -Math.PI/2) a += Math.PI;   // texto siempre derecho
+    c.save(); c.translate(X, Y); c.rotate(a - (UI.rot || 0));
+    const w = c.measureText(t).width + 14*T.dpr, hh = 20*T.dpr;
+    c.fillStyle = 'rgba(255,255,255,.94)'; c.beginPath(); c.roundRect ? c.roundRect(-w/2, -hh/2, w, hh, hh/2) : c.rect(-w/2, -hh/2, w, hh); c.fill();
+    c.strokeStyle = 'rgba(29,41,34,.18)'; c.lineWidth = T.dpr; c.stroke(); c.fillStyle = '#1d2922'; c.fillText(t, 0, .5*T.dpr); c.restore(); });
+  c.restore();
+}
 let paintRect = null;
 function draw2D(){
   fit2D(); const T = T2, P = poly(), c = ctx, id = STEPS[UI.step].id, garage = S.mode === 'garage';
@@ -1251,6 +1266,7 @@ function draw2D(){
       if (on){ c.moveTo(m[0] - u, m[1]); c.lineTo(m[0] - u*.25, m[1] + u*.8); c.lineTo(m[0] + u, m[1] - u*.7); } else { c.moveTo(m[0] - u, m[1]); c.lineTo(m[0] + u, m[1]); c.moveTo(m[0], m[1] - u); c.lineTo(m[0], m[1] + u); } c.stroke(); }); }
   if (garage) S.openings.forEach(o => drawOpening(c, T, P, o));
   S.objects.forEach(o => drawObject(c, T, o));
+  drawDims(c, T, P, id);
   if (id === 'paint' && UI.cursor && document.activeElement === cv){ const [i, j] = UI.cursor, ts = TILE*T.s, tl = floorTiles(), X = (tl.gx + i*TILE)*T.s + T.ox, Y = (tl.gy + j*TILE)*T.s + T.oy;
     c.lineWidth = 3*T.dpr; c.strokeStyle = '#fff'; c.strokeRect(X + 1.5*T.dpr, Y + 1.5*T.dpr, ts - 3*T.dpr, ts - 3*T.dpr); c.strokeStyle = ACCENT; c.setLineDash([5*T.dpr, 4*T.dpr]); c.strokeRect(X + 1.5*T.dpr, Y + 1.5*T.dpr, ts - 3*T.dpr, ts - 3*T.dpr); c.setLineDash([]);
     if (UI.rectStart){ const [a, b2] = [UI.rectStart, UI.cursor]; c.fillStyle = 'rgba(211,216,19,.3)'; c.fillRect((tl.gx + Math.min(a[0], b2[0])*TILE)*T.s + T.ox, (tl.gy + Math.min(a[1], b2[1])*TILE)*T.s + T.oy, (Math.abs(a[0] - b2[0]) + 1)*ts, (Math.abs(a[1] - b2[1]) + 1)*ts); } }
