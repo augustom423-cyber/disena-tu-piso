@@ -707,10 +707,24 @@ function clipArea(P, x0, y0, x1, y1){
 }
 // Losas necesarias (misma regla que el carrito de Swisstrax): cada losa que el piso cubre cuenta como entera,
 // salvo los pedazos más angostos que CONFIG.minCutIn a lo ancho o a lo largo. Regla inicial (0.08″): 50′ × 40′ = 39 × 31 = 1209; 20′ × 20′ = 16 × 16 = 256.
+// Como en Swisstrax: la rampa va DENTRO de la medida (ocupa su ancho desde la pared hacia adentro)
+// y las losas empiezan enteras justo después de la rampa. Este es el polígono donde van las losas.
+function tilePoly(){
+  const P = poly(), n = P.length; if (!Object.keys(S.ramps).some(k => +k < n)) return P;
+  const L = P.map((_, i) => { const e = edgeInfo(P, i), d = S.ramps[i] != null ? RAMP_D : 0; return {px:e.p1[0] - e.nx*d, py:e.p1[1] - e.ny*d, dx:e.dx, dy:e.dy}; });
+  const Q = P.map((_, i) => { const a = L[(i - 1 + n) % n], b = L[i], den = a.dx*b.dy - a.dy*b.dx;
+    if (Math.abs(den) < 1e-9) return [b.px, b.py];   // lados en línea recta: sin esquina
+    const t = ((b.px - a.px)*b.dy - (b.py - a.py)*b.dx)/den; return [a.px + a.dx*t, a.py + a.dy*t]; });
+  return Math.abs(area(Q)) > 1 ? Q : P;
+}
 function floorTiles(){
-  const key = geoKey(); if (tileCache.key === key) return tileCache;
+  const key = geoKey() + '|' + Object.keys(S.ramps).sort().join(','); if (tileCache.key === key) return tileCache;
   // La instalación empieza en la entrada (frente del espacio, esquina izquierda): ahí van las losas enteras y los cortes quedan al fondo y a la derecha.
-  const P = poly(), b = bbox(P), ni = Math.max(1, Math.ceil((b.w - 1e-6)/TILE)), nj = Math.max(1, Math.ceil((b.h - 1e-6)/TILE)), gx = b.x0, gy = b.y1 - nj*TILE, i0 = 0, j0 = 0, list = [], set = new Set(), full = new Set();
+  const P = tilePoly(), b = bbox(P), ni = Math.max(1, Math.ceil((b.w - 1e-6)/TILE)), nj = Math.max(1, Math.ceil((b.h - 1e-6)/TILE)), i0 = 0, j0 = 0, list = [], set = new Set(), full = new Set();
+  // Las losas enteras arrancan desde la entrada (frente, izquierda). Si una rampa está en el lado contrario y no en la entrada,
+  // arrancan desde la rampa (Swisstrax alinea las losas con la pared que tiene rampa) y el corte queda del otro lado.
+  const R0 = poly(), side = s2 => Object.keys(S.ramps).some(k => { if (+k >= R0.length) return false; const e = edgeInfo(R0, +k); return s2 === 'L' ? e.nx < -.99 : s2 === 'R' ? e.nx > .99 : s2 === 'F' ? e.ny > .99 : e.ny < -.99; });
+  const gx = !side('L') && side('R') ? b.x1 - ni*TILE : b.x0, gy = !side('F') && side('B') ? b.y0 : b.y1 - nj*TILE;
   for (let j=0;j<nj;j++) for (let i=0;i<ni;i++){ const x=gx + i*TILE, y=gy + j*TILE;
     const q = clipArea(P, x, y, x + TILE, y + TILE); if (q.length < 3 || area(q) < 1) continue; const qb = bbox(q);
     if (qb.w >= MINCUT && qb.h >= MINCUT){ list.push([i,j]); set.add(i+','+j); if (area(q) >= TILE*TILE*.999) full.add(i+','+j); } }   // full = losas enteras (sin corte)
@@ -743,7 +757,7 @@ function drawTileTexture(c, x, y, s){
 const rampCount = len => { const full = Math.floor((len + 1e-6)/TILE), rest = len - full*TILE; return full + (rest >= MINCUT ? 1 : 0); };
 // Esquineros: uno en cada esquina hacia afuera donde los dos lados tienen rampa (un solo lado con rampa = 0 esquineros)
 function rampCorners(){
-  const P = poly(), n = P.length, out = [];
+  const P = tilePoly(), n = P.length, out = [];
   for (let i = 0; i < n; i++){ const ip = (i - 1 + n) % n; if (S.ramps[ip] == null || S.ramps[i] == null) continue;
     const a = edgeInfo(P, ip), b = edgeInfo(P, i); if (a.dx*b.dy - a.dy*b.dx <= 1e-9) continue;   // esquina hacia adentro: no lleva esquinero
     const a0 = Math.atan2(a.ny, a.nx); let d = Math.atan2(b.ny, b.nx) - a0; while (d > Math.PI) d -= 2*Math.PI; while (d < -Math.PI) d += 2*Math.PI;
@@ -752,7 +766,7 @@ function rampCorners(){
 }
 const cornerPts = (k, r) => { const pts = [k.v]; for (let t = 0; t <= 10; t++){ const a = k.a0 + k.d*t/10; pts.push([k.v[0] + Math.cos(a)*r, k.v[1] + Math.sin(a)*r]); } return pts; };
 function rampRuns(){
-  const P = poly(), out = [];
+  const P = tilePoly(), out = [];
   Object.entries(S.ramps).forEach(([k, color]) => { const i = +k; if (i >= P.length) return; const e = edgeInfo(P, i), count = rampCount(e.len);
     out.push({i, e, color, count, rest: Math.max(0, e.len - count*TILE)}); });
   return out;
@@ -937,7 +951,7 @@ function renderInspectorBody(){
     q.querySelector('[data-a=all]').onclick = () => { poly().forEach((_, i) => S.ramps[i] = S.rampColor); commit(); renderInspector(); refresh(); };
     q.querySelector('[data-a=none]').onclick = () => { S.ramps = {}; commit(); renderInspector(); refresh(); };
     const P = poly(), sl = add(h(`<div class="group"><h3>Lados del piso</h3><div class="list" role="group" aria-label="Rampas por lado"></div></div>`));
-    P.forEach((_, i) => { const e = edgeInfo(P, i), on = S.ramps[i] != null, n = rampCount(e.len);
+    const RR = rampRuns(); P.forEach((_, i) => { const e = edgeInfo(P, i), on = S.ramps[i] != null, n = RR.find(r => r.i === i)?.count ?? rampCount(e.len);
       const b = h(`<button class="li" aria-pressed="${on}"><span>Lado ${i + 1}<small>${fmt(e.len)} · ${n} ${n === 1 ? 'pieza' : 'piezas'}</small></span><span class="state">${on ? 'Con rampa' : 'Sin rampa'}</span></button>`);
       b.onclick = () => { if (on) delete S.ramps[i]; else S.ramps[i] = S.rampColor; commit(); renderInspector(); draw2D(); say(`Lado ${i + 1} ${on ? 'sin' : 'con'} rampa`); sl.ownerDocument; $('#inspBody').querySelectorAll('.li')[i]?.focus(); };
       sl.querySelector('.list').append(b); });
