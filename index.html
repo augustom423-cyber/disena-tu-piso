@@ -710,11 +710,11 @@ function clipArea(P, x0, y0, x1, y1){
 function floorTiles(){
   const key = geoKey(); if (tileCache.key === key) return tileCache;
   // La instalación empieza en la entrada (frente del espacio, esquina izquierda): ahí van las losas enteras y los cortes quedan al fondo y a la derecha.
-  const P = poly(), b = bbox(P), ni = Math.max(1, Math.ceil((b.w - 1e-6)/TILE)), nj = Math.max(1, Math.ceil((b.h - 1e-6)/TILE)), gx = b.x0, gy = b.y1 - nj*TILE, i0 = 0, j0 = 0, list = [], set = new Set();
+  const P = poly(), b = bbox(P), ni = Math.max(1, Math.ceil((b.w - 1e-6)/TILE)), nj = Math.max(1, Math.ceil((b.h - 1e-6)/TILE)), gx = b.x0, gy = b.y1 - nj*TILE, i0 = 0, j0 = 0, list = [], set = new Set(), full = new Set();
   for (let j=0;j<nj;j++) for (let i=0;i<ni;i++){ const x=gx + i*TILE, y=gy + j*TILE;
     const q = clipArea(P, x, y, x + TILE, y + TILE); if (q.length < 3 || area(q) < 1) continue; const qb = bbox(q);
-    if (qb.w >= MINCUT && qb.h >= MINCUT){ list.push([i,j]); set.add(i+','+j); } }
-  return tileCache = {key, list, set, ni, nj, i0, j0, gx, gy};
+    if (qb.w >= MINCUT && qb.h >= MINCUT){ list.push([i,j]); set.add(i+','+j); if (area(q) >= TILE*TILE*.999) full.add(i+','+j); } }   // full = losas enteras (sin corte)
+  return tileCache = {key, list, set, full, ni, nj, i0, j0, gx, gy};
 }
 function tileColor(i, j){
   const k = i+','+j; if (S.tiles[k]) return S.tiles[k];
@@ -1196,15 +1196,15 @@ $('#v-measure').addEventListener('wheel', onWheel, {passive:false});
 const W2S = (x, y, T=T2) => [x*T.s + T.ox, y*T.s + T.oy];
 const S2W = (px0, py0) => { const [px, py] = unrot(px0, py0); return [(px*T2.dpr - T2.ox)/T2.s, (py*T2.dpr - T2.oy)/T2.s]; };
 function pathPoly(c, P, T){ c.beginPath(); P.forEach(([x,y], i) => { const X = x*T.s + T.ox, Y = y*T.s + T.oy; i ? c.lineTo(X,Y) : c.moveTo(X,Y); }); c.closePath(); }
+const CUT_FILL = '#f4f6f3';   // espacio de la losa cortada (blanco, como en Swisstrax)
 function drawFloor(c, T, opts={}){
   const P = poly(), tl = floorTiles(), ts = TILE*T.s;
-  c.save(); pathPoly(c, P, T); c.clip(); c.fillStyle = '#3b443f'; c.fillRect(-1e5, -1e5, 3e5, 3e5);
+  // Como en Swisstrax: se dibujan solo las losas enteras. Donde va la losa cortada queda el espacio en blanco (esa losa sí se cuenta).
+  c.save(); pathPoly(c, P, T); c.clip(); c.fillStyle = CUT_FILL; c.fillRect(-1e5, -1e5, 3e5, 3e5);
   const cw = c.canvas.width, ch = c.canvas.height;
-  for (const [i, j] of tl.list){ const X = (tl.gx + i*TILE)*T.s + T.ox, Y = (tl.gy + j*TILE)*T.s + T.oy; if (!UI.rot && (X > cw || Y > ch || X + ts < 0 || Y + ts < 0)) continue; c.fillStyle = col(tileColor(i, j)).hex; c.fillRect(X, Y, ts + .5, ts + .5); drawTileTexture(c, X, Y, ts); }
-  if (ts > 8){ c.strokeStyle = 'rgba(0,0,0,.2)'; c.lineWidth = Math.max(1, T.dpr*.6); c.beginPath(); const b = bbox(P);
-    const gx0 = tl.gx, gy0 = tl.gy;
-    for (let x = gx0; x <= b.x1 + 1; x += TILE){ c.moveTo(x*T.s + T.ox, gy0*T.s + T.oy); c.lineTo(x*T.s + T.ox, b.y1*T.s + T.oy); }
-    for (let y = gy0; y <= b.y1 + 1; y += TILE){ c.moveTo(gx0*T.s + T.ox, y*T.s + T.oy); c.lineTo(b.x1*T.s + T.ox, y*T.s + T.oy); } c.stroke(); }
+  for (const [i, j] of tl.list){ if (!tl.full.has(i+','+j)) continue; const X = (tl.gx + i*TILE)*T.s + T.ox, Y = (tl.gy + j*TILE)*T.s + T.oy; if (!UI.rot && (X > cw || Y > ch || X + ts < 0 || Y + ts < 0)) continue; c.fillStyle = col(tileColor(i, j)).hex; c.fillRect(X, Y, ts + .5, ts + .5); drawTileTexture(c, X, Y, ts); }
+  if (ts > 8){ c.strokeStyle = 'rgba(0,0,0,.2)'; c.lineWidth = Math.max(1, T.dpr*.6); c.beginPath();   // juntas solo entre losas enteras
+    for (const k of tl.full){ const [i, j] = k.split(',').map(Number); c.rect((tl.gx + i*TILE)*T.s + T.ox, (tl.gy + j*TILE)*T.s + T.oy, ts, ts); } c.stroke(); }
   if (opts.rect){ const [a, b2] = opts.rect; c.fillStyle = 'rgba(211,216,19,.28)'; c.strokeStyle = ACCENT; c.lineWidth = 2*T.dpr;
     const x0 = (tl.gx + Math.min(a[0], b2[0])*TILE)*T.s + T.ox, y0 = (tl.gy + Math.min(a[1], b2[1])*TILE)*T.s + T.oy, w = (Math.abs(a[0]-b2[0]) + 1)*ts, hh = (Math.abs(a[1]-b2[1]) + 1)*ts; c.fillRect(x0, y0, w, hh); c.strokeRect(x0, y0, w, hh); }
   c.restore();
