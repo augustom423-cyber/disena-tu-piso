@@ -465,7 +465,7 @@ const CONFIG = {
   // Enlace público de la página publicada en Claude; los diseños compartidos desde ahí se abren con este enlace.
   shareBase: 'https://claude.ai/artifact/Ru73x7f2wMW1P9yQ6EPH9C',
   tileIn: 15.75,           // lado de la losa en pulgadas
-  minCutIn: 2,             // un pedazo de losa más angosto que esto (pulgadas) no se compra: lo cubre el ajuste en la pared o la rampa
+  minCutIn: 0.08,          // regla inicial: cuenta toda losa que entre al espacio más de ~2 mm (0.08″). Con 2 se iguala al carrito de Swisstrax (40×50 = 1178)
   rampDepthIn: 2.36,       // ancho de la rampa en pulgadas
   maxFt: 100,              // límite de ancho y largo (pies)
   wallH: 244,              // alto de pared (cm) en 3D, 8 pies
@@ -706,7 +706,7 @@ function clipArea(P, x0, y0, x1, y1){
   return out;
 }
 // Losas necesarias (misma regla que el carrito de Swisstrax): cada losa que el piso cubre cuenta como entera,
-// salvo los pedazos más angostos que CONFIG.minCutIn a lo ancho o a lo largo. Ej.: 50′ × 40′ = 38 × 31 = 1178; 20′ × 20′ = 16 × 16 = 256.
+// salvo los pedazos más angostos que CONFIG.minCutIn a lo ancho o a lo largo. Regla inicial (0.08″): 50′ × 40′ = 39 × 31 = 1209; 20′ × 20′ = 16 × 16 = 256.
 function floorTiles(){
   const key = geoKey(); if (tileCache.key === key) return tileCache;
   // La instalación empieza en la entrada (frente del espacio, esquina izquierda): ahí van las losas enteras y los cortes quedan al fondo y a la derecha.
