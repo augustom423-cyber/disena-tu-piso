@@ -658,6 +658,8 @@ function fmt(cm){
   if (S.units === 'm') return (cm/100).toFixed(2) + ' m';
   const tin = Math.round(cm/2.54), ft = Math.floor(tin/12), inch = tin % 12; return inch ? `${ft}′ ${inch}″` : `${ft}′`;
 }
+// Medida de un lado en el plano: siempre pies y pulgadas, como Swisstrax (20′ 0″)
+const fmtSide = cm => { if (S.units === 'm') return fmt(cm); const tin = Math.round(cm/2.54); return `${Math.floor(tin/12)}′ ${tin % 12}″`; };
 const fmtArea = cm2 => S.units === 'm' ? (cm2/10000).toFixed(1) + ' m²' : (cm2/929.03).toFixed(0) + ' ft²';
 
 /* ================= Estado + historial ================= */
@@ -1212,15 +1214,15 @@ $('#v-measure').addEventListener('wheel', onWheel, {passive:false});
 const W2S = (x, y, T=T2) => [x*T.s + T.ox, y*T.s + T.oy];
 const S2W = (px0, py0) => { const [px, py] = unrot(px0, py0); return [(px*T2.dpr - T2.ox)/T2.s, (py*T2.dpr - T2.oy)/T2.s]; };
 function pathPoly(c, P, T){ c.beginPath(); P.forEach(([x,y], i) => { const X = x*T.s + T.ox, Y = y*T.s + T.oy; i ? c.lineTo(X,Y) : c.moveTo(X,Y); }); c.closePath(); }
-const CUT_FILL = '#f4f6f3';   // espacio de la losa cortada (blanco, como en Swisstrax)
+const CUT_FILL = '#3b443f';   // fondo bajo las losas (las losas cortadas se dibujan a la medida del corte, como en Swisstrax)
 function drawFloor(c, T, opts={}){
   const P = poly(), tl = floorTiles(), ts = TILE*T.s;
-  // Como en Swisstrax: se dibujan solo las losas enteras. Donde va la losa cortada queda el espacio en blanco (esa losa sí se cuenta).
+  // Como en Swisstrax: se dibujan todas las losas que se cuentan; las de los bordes se ven cortadas a la medida de la pared.
   c.save(); pathPoly(c, P, T); c.clip(); c.fillStyle = CUT_FILL; c.fillRect(-1e5, -1e5, 3e5, 3e5);
   const cw = c.canvas.width, ch = c.canvas.height;
-  for (const [i, j] of tl.list){ if (!tl.full.has(i+','+j)) continue; const X = (tl.gx + i*TILE)*T.s + T.ox, Y = (tl.gy + j*TILE)*T.s + T.oy; if (!UI.rot && (X > cw || Y > ch || X + ts < 0 || Y + ts < 0)) continue; c.fillStyle = col(tileColor(i, j)).hex; c.fillRect(X, Y, ts + .5, ts + .5); drawTileTexture(c, X, Y, ts); }
-  if (ts > 8){ c.strokeStyle = 'rgba(0,0,0,.2)'; c.lineWidth = Math.max(1, T.dpr*.6); c.beginPath();   // juntas solo entre losas enteras
-    for (const k of tl.full){ const [i, j] = k.split(',').map(Number); c.rect((tl.gx + i*TILE)*T.s + T.ox, (tl.gy + j*TILE)*T.s + T.oy, ts, ts); } c.stroke(); }
+  for (const [i, j] of tl.list){ const X = (tl.gx + i*TILE)*T.s + T.ox, Y = (tl.gy + j*TILE)*T.s + T.oy; if (!UI.rot && (X > cw || Y > ch || X + ts < 0 || Y + ts < 0)) continue; c.fillStyle = col(tileColor(i, j)).hex; c.fillRect(X, Y, ts + .5, ts + .5); drawTileTexture(c, X, Y, ts); }
+  if (ts > 8){ c.strokeStyle = 'rgba(0,0,0,.2)'; c.lineWidth = Math.max(1, T.dpr*.6); c.beginPath();   // juntas entre losas (también las cortadas)
+    for (const [i, j] of tl.list){ c.rect((tl.gx + i*TILE)*T.s + T.ox, (tl.gy + j*TILE)*T.s + T.oy, ts, ts); } c.stroke(); }
   if (opts.rect){ const [a, b2] = opts.rect; c.fillStyle = 'rgba(211,216,19,.28)'; c.strokeStyle = ACCENT; c.lineWidth = 2*T.dpr;
     const x0 = (tl.gx + Math.min(a[0], b2[0])*TILE)*T.s + T.ox, y0 = (tl.gy + Math.min(a[1], b2[1])*TILE)*T.s + T.oy, w = (Math.abs(a[0]-b2[0]) + 1)*ts, hh = (Math.abs(a[1]-b2[1]) + 1)*ts; c.fillRect(x0, y0, w, hh); c.strokeRect(x0, y0, w, hh); }
   c.restore();
@@ -1241,7 +1243,7 @@ function drawDims(c, T, P, id){
   const px = 1/T.s*T.dpr, wall = S.mode === 'garage' ? CONFIG.wallT*2 + 2 : 0, extra = id === 'ramps' ? 58 : 20;
   c.save(); c.font = `700 ${12*T.dpr}px Manrope, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
   P.forEach((_, i) => { const e = edgeInfo(P, i); if (e.len*T.s < 24*T.dpr) return;
-    const off = wall + extra*px, [X, Y] = W2S(e.mx + e.nx*off, e.my + e.ny*off, T), t = fmt(e.len);
+    const off = wall + extra*px, [X, Y] = W2S(e.mx + e.nx*off, e.my + e.ny*off, T), t = fmtSide(e.len);
     let a = Math.atan2(e.dy, e.dx) + (UI.rot || 0); while (a > Math.PI/2) a -= Math.PI; while (a <= -Math.PI/2) a += Math.PI;   // texto siempre derecho
     c.save(); c.translate(X, Y); c.rotate(a - (UI.rot || 0));
     const w = c.measureText(t).width + 14*T.dpr, hh = 20*T.dpr;
