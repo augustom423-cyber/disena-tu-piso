@@ -368,7 +368,9 @@ textarea.copy{width:100%;min-height:96px;border:1px solid var(--line);border-rad
   aside.insp.collapsed .scroll{display:none}
   .insp .grab{display:flex;align-items:center;justify-content:center;gap:8px;height:44px;flex:none;color:var(--ink-2);font-size:12px;font-weight:700}
   .insp .grab::before{content:"";width:38px;height:4px;border-radius:4px;background:#c8d2ca}
-  .insp .grab span{display:none}
+  .insp .grab span{display:inline;font-size:11.5px;font-weight:700;color:var(--ink-2)}
+  .insp .grab{touch-action:none;cursor:grab;width:100%}
+  aside.insp.dragging{transition:none}
   .insp .scroll{padding:4px 16px 14px;gap:18px}
   .insp h2{font-size:21px}
   .navfoot{padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
@@ -435,7 +437,7 @@ textarea.copy{width:100%;min-height:96px;border:1px solid var(--line);border-rad
     <div class="view" id="v-ov" style="pointer-events:none"></div>
   </main>
   <aside class="insp" id="insp" aria-label="Opciones del paso">
-    <button class="grab" id="grab" aria-label="Mostrar u ocultar opciones" aria-expanded="true"><span>Opciones</span></button>
+    <button class="grab" id="grab" aria-label="Bajar o subir el panel de opciones" aria-expanded="true"><span>Bajar panel</span></button>
     <div class="scroll" id="inspBody"></div>
     <div class="navfoot">
       <button class="nb back" id="btnBack" aria-label="Paso anterior"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -840,7 +842,7 @@ function go(i){
   UI.animate = true; $('#inspBody').scrollTop = 0; if (clamp(i, 0, STEPS.length - 1) !== UI.step){ UI.zoom = 1; UI.pan = {x:0, y:0}; } UI.step = clamp(i, 0, STEPS.length - 1); UI.maxStep = Math.max(UI.maxStep, UI.step); UI.sel = null; closeMenu();
   if (STEPS[UI.step].id === 'quote' && window.THREE) UI.view = '3d';
   if (STEPS[UI.step].id === 'measure' || STEPS[UI.step].id === 'paint' || STEPS[UI.step].id === 'ramps') UI.view = '2d';
-  $('#insp').classList.remove('collapsed'); $('#grab').setAttribute('aria-expanded', 'true');
+  setSheet(false, true);
   renderAll();
 }
 function renderAll(){
@@ -1929,7 +1931,19 @@ $('#viewSeg').onclick = ev => { const v = ev.target.closest('button')?.dataset.v
 $('#btnUndo').onclick = undo; $('#btnRedo').onclick = redo;
 $('#btnBack').onclick = () => go(UI.step - 1);
 $('#btnNext').onclick = () => UI.step === STEPS.length - 1 ? sendWhatsApp() : go(UI.step + 1);
-$('#grab').onclick = () => { const i = $('#insp'), c = i.classList.toggle('collapsed'); $('#grab').setAttribute('aria-expanded', String(!c)); setTimeout(refresh, 320); };
+// Panel de opciones del celular: se baja o se sube tocando la rayita o deslizándola con el dedo (así el plano queda más grande)
+function setSheet(collapsed, quiet){ const i = $('#insp'), g = $('#grab'); i.classList.toggle('collapsed', collapsed); g.setAttribute('aria-expanded', String(!collapsed));
+  g.querySelector('span').textContent = collapsed ? 'Subir panel de opciones' : 'Bajar panel'; i.style.transform = '';
+  if (!quiet){ say(collapsed ? 'Panel de opciones abajo: el plano tiene más espacio' : 'Panel de opciones arriba'); setTimeout(() => { refresh(); if (typeof resize3D === 'function') resize3D(); }, 320); } }
+let sheetDrag = null;
+$('#grab').addEventListener('pointerdown', ev => { sheetDrag = {y:ev.clientY, dy:0, moved:false}; $('#grab').setPointerCapture(ev.pointerId); $('#insp').classList.add('dragging'); });
+$('#grab').addEventListener('pointermove', ev => { if (!sheetDrag) return; sheetDrag.dy = ev.clientY - sheetDrag.y; if (Math.abs(sheetDrag.dy) > 6) sheetDrag.moved = true;
+  if (!$('#insp').classList.contains('collapsed') && sheetDrag.dy > 0) $('#insp').style.transform = `translateY(${Math.min(sheetDrag.dy, 400)}px)`; });
+const endSheet = ev => { if (!sheetDrag) return; const {dy, moved} = sheetDrag, c = $('#insp').classList.contains('collapsed'); sheetDrag = null; $('#insp').classList.remove('dragging'); $('#insp').style.transform = '';
+  if (moved){ if (dy > 30 && !c) setSheet(true); else if (dy < -30 && c) setSheet(false); } else setSheet(!c);
+  ev.preventDefault(); };
+$('#grab').addEventListener('pointerup', endSheet); $('#grab').addEventListener('pointercancel', () => { sheetDrag = null; $('#insp').classList.remove('dragging'); $('#insp').style.transform = ''; });
+$('#grab').addEventListener('click', ev => { if (ev.detail === 0) setSheet(!$('#insp').classList.contains('collapsed')); });   // teclado (Enter / espacio)
 $('#btnHome').onclick = () => { app.hidden = true; welcome.hidden = false; stop3D(); updateWelcome(); };
 addEventListener('keydown', ev => {
   if (app.hidden || document.querySelector('.modal')) return; const typing = /INPUT|TEXTAREA/.test(document.activeElement?.tagName);
