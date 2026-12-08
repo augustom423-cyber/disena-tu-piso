@@ -184,6 +184,13 @@ aside.insp{grid-row:2;grid-column:3;background:var(--panel);border-left:1px soli
 .toggle2 button[aria-pressed="true"]{background:var(--panel);color:var(--ink);box-shadow:0 2px 8px -3px rgba(16,28,20,.25)}
 .fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
 .field{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:700;color:var(--ink-2)}
+.walls .wlist{display:flex;flex-direction:column;gap:6px}
+.walls .wrow{display:grid;grid-template-columns:72px 1.35fr 1fr;gap:6px;align-items:center}
+.walls .wrow .wlbl{font-size:12.5px;font-weight:700;color:var(--ink-2)}
+.walls .unitwrap{position:relative}
+.walls .unitwrap span{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-family:var(--font-mono);color:var(--ink-2);font-size:12px;pointer-events:none}
+.walls input{width:100%;height:44px;border-radius:9px;border:1px solid var(--line);background:var(--panel);padding:0 20px 0 9px;font-family:var(--font-mono);font-size:15px;color:var(--ink)}
+.walls input:focus{border-color:var(--ink);box-shadow:0 0 0 4px rgba(211,216,19,.7);outline:none}
 .field .ftin{display:grid;grid-template-columns:1.35fr 1fr;gap:6px}
 .field .ftin input{padding:0 20px 0 9px}
 .field .unitwrap{position:relative}
@@ -888,6 +895,8 @@ function renderInspectorBody(){
     u.querySelectorAll('button').forEach(b => b.onclick = () => { S.units = b.dataset.u; commit(); renderAll(); });
     const g = add(h(`<div class="group"><h3>Tamaño total</h3><div class="fields"></div><p class="swlbl" style="margin:0">Largo: de la entrada al fondo · Ancho: de lado a lado</p></div>`));
     g.querySelector('.fields').append(dimField('L'), dimField('W'));
+    const P = poly(), wg = add(h(`<div class="group walls"><h3>Medida de cada pared <span>· ${P.length} paredes</span></h3><p class="swlbl" style="margin:0 0 4px">Escribe la medida de una pared y la pared paralela de al lado se ajusta para cerrar el espacio. La pared marcada se ve en el plano.</p><div class="wlist"></div></div>`));
+    P.forEach((_, i) => wg.querySelector('.wlist').append(wallField(i)));
     if (S.shape === 'free'){
       const fg = add(h(`<div class="group"><h3>Diseño libre <span>· ${poly().length} esquinas</span></h3><p class="help" style="margin:0">Mueve cada esquina en cualquier ángulo. Para crear un recorte, añade esquinas y arrástralas.</p><div class="actions"><button class="abtn" data-a="add">${ico('plus')}Añadir esquina</button><button class="abtn" data-a="del">${ico('minus')}Quitar esquina</button></div></div>`));
       fg.querySelector('[data-a=add]').onclick = addCorner; fg.querySelector('[data-a=del]').onclick = removeCorner; fg.querySelector('[data-a=del]').disabled = poly().length <= 3;
@@ -1035,6 +1044,30 @@ function renderInspectorBody(){
     const shot = add(h(`<button class="abtn" style="width:100%">${ico('camera')}Guardar imagen del diseño</button>`)); shot.onclick = captureDesign;
   }
 }
+// Medida de una pared: se escribe en pies y pulgadas (o metros) y se ajusta la pared paralela de al lado
+function setWallLen(i, cm){
+  const P0 = poly(), n = P0.length, e = edgeInfo(P0, i), delta = cm - e.len; if (Math.abs(delta) < .3) return;
+  let P1 = null;
+  if (S.shape === 'free'){ P1 = P0.map(p => [...p]); const k = (i + 1) % n; P1[k][0] += e.dx*delta; P1[k][1] += e.dy*delta; if (!validPoly(P1, P0)) P1 = null; }
+  else for (const [k, sgn] of [[(i + 1) % n, 1], [(i - 1 + n) % n, -1]]){   // primero la pared siguiente; si no se puede, la anterior
+    const ek = edgeInfo(P0, k), d = delta*sgn*(ek.nx*e.dx + ek.ny*e.dy); if (Math.abs(ek.nx*e.dx + ek.ny*e.dy) < .99) continue;
+    const Q = moveWall(P0, k, d); if (validPoly(Q, P0)){ P1 = Q; break; } }
+  if (P1){ S.pts = P1; afterDims(); say(`Pared ${i + 1}: ${fmt(cm)}`); } else { toast('Esa medida no cabe: las paredes se cruzarían o pasarían del máximo.'); renderInspector(); }
+}
+function wallField(i){
+  const e = edgeInfo(poly(), i), hl = () => { UI.mSel = {kind:'wall', i}; if (!$('#v-measure').hidden) renderMeasure(); };
+  let f;
+  if (S.units === 'm'){
+    f = h(`<div class="wrow"><span class="wlbl">Pared ${i + 1}</span><span class="unitwrap"><input id="wall-${i}-m" aria-label="Pared ${i + 1} en metros" type="number" inputmode="decimal" step="0.05" min="0" value="${(e.len/100).toFixed(2)}"><span>m</span></span></div>`);
+    f.querySelector('input').onchange = ev => { const v = parseFloat(ev.target.value); if (!isNaN(v)) setTimeout(() => setWallLen(i, v*100), 0); };
+  } else {
+    const tin = Math.round(e.len/2.54);
+    f = h(`<div class="wrow" role="group" aria-label="Pared ${i + 1}"><span class="wlbl">Pared ${i + 1}</span><span class="unitwrap"><input id="wall-${i}-ft" aria-label="Pared ${i + 1} en pies" type="number" inputmode="numeric" min="0" max="${CONFIG.maxFt}" value="${Math.floor(tin/12)}"><span>′</span></span><span class="unitwrap"><input id="wall-${i}-in" aria-label="Pared ${i + 1}, pulgadas" type="number" inputmode="numeric" min="0" max="11" value="${tin % 12}"><span>″</span></span></div>`);
+    f.querySelectorAll('input').forEach(inp => inp.onchange = () => { const cm = ((parseFloat(f.querySelector(`#wall-${i}-ft`).value) || 0)*12 + (parseFloat(f.querySelector(`#wall-${i}-in`).value) || 0))*2.54; setTimeout(() => setWallLen(i, cm), 0); });
+  }
+  f.querySelectorAll('input').forEach(inp => inp.addEventListener('focus', hl));
+  return f;
+}
 function dimField(p){ // ancho o largo total: mueve el lado derecho o el del fondo
   const b = bbox(poly()), v = p === 'W' ? b.w : b.h, label = p === 'W' ? 'Ancho' : 'Largo';
   const apply = cm => { const P0 = poly(), bb = bbox(P0), delta = cm - (p === 'W' ? bb.w : bb.h), edgeVal = p === 'W' ? bb.x1 : bb.y1;
@@ -1104,9 +1137,10 @@ function renderMeasure(){
   s += `<defs><pattern id="tg" x="${floorTiles().gx}" y="${floorTiles().gy}" width="${TILE}" height="${TILE}" patternUnits="userSpaceOnUse"><path d="M${TILE} 0V${TILE}H0" fill="none" stroke="#c3ccc6" stroke-width="${k}"/></pattern><clipPath id="pc"><polygon points="${pstr(P)}"/></clipPath></defs>`;
   s += `<polygon points="${pstr(P)}" fill="rgba(255,255,255,.7)"/><rect x="${b.x0}" y="${b.y0}" width="${b.w}" height="${b.h}" fill="url(#tg)" clip-path="url(#pc)"/>`;
   s += `<polygon points="${pstr(P)}" fill="none" stroke="#121a15" stroke-width="${wall ? 8*k : 2.5*k}" stroke-linejoin="miter" ${wall ? '' : `stroke-dasharray="${8*k} ${6*k}"`}/>`;
-  if (mDrag){ const e = mDrag.kind === 'wall' ? edgeInfo(P, mDrag.i) : null; if (e) s += `<line x1="${e.p1[0]}" y1="${e.p1[1]}" x2="${e.p2[0]}" y2="${e.p2[1]}" stroke="${ACCENT}" stroke-width="${8*k}" stroke-linecap="round"/>`; }
+  const hw = mDrag ? (mDrag.kind === 'wall' ? mDrag.i : -1) : (UI.mSel?.kind === 'wall' && document.activeElement?.closest?.('.walls') ? UI.mSel.i : -1);   // pared resaltada (al arrastrarla o al escribir su medida)
+  if (hw >= 0 && hw < P.length){ const e = edgeInfo(P, hw); if (e) s += `<line x1="${e.p1[0]}" y1="${e.p1[1]}" x2="${e.p2[0]}" y2="${e.p2[1]}" stroke="${ACCENT}" stroke-width="${8*k}" stroke-linecap="round"/>`; }
   P.forEach((_, i) => { const e = edgeInfo(P, i), off = 40*k, tx = e.mx + e.nx*off, ty = e.my + e.ny*off, rot = -UI.rot*180/Math.PI; // la cota queda derecha en pantalla aunque el plano gire
-    s += `<text class="dimlbl" x="${tx}" y="${ty}" font-size="${15*k}" stroke-width="${4*k}" text-anchor="middle" dominant-baseline="middle" transform="rotate(${rot} ${tx} ${ty})">${fmt(e.len)}</text>`; });
+    s += `<text class="dimlbl" x="${tx}" y="${ty}" font-size="${15*k}" stroke-width="${4*k}" text-anchor="middle" dominant-baseline="middle" transform="rotate(${rot} ${tx} ${ty})">${i + 1} · ${fmt(e.len)}</text>`; });   // número de pared · medida (igual que en la lista del panel)
   P.forEach((_, i) => { const e = edgeInfo(P, i), ang = Math.atan2(e.dy, e.dx)*180/Math.PI, hs = 12*k; // flechas perpendiculares a la pared, en cualquier ángulo
     s += `<g class="handle" data-kind="wall" data-i="${i}" tabindex="0" role="slider" aria-label="Pared ${i + 1}" aria-valuetext="${fmt(e.len)}" transform="translate(${e.mx} ${e.my}) rotate(${ang})">
       <circle r="${26*k}" fill="transparent"/><rect x="${-hs}" y="${-hs}" width="${2*hs}" height="${2*hs}" rx="${4*k}" fill="#121a15" stroke="#fff" stroke-width="${2.5*k}"/>
