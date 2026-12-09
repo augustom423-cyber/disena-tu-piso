@@ -684,7 +684,7 @@ const STEPS = [
 ];
 function freshDesign(){
   return {id:nid(), name:'Mi garaje', created:Date.now(), mode:'garage', shape:'rect', pts:shapePts(SHAPES[0]), units:'ft',
-    wall:'Hueso', model:'regular', pattern:'Ajedrez', colA:'Negro', colB:'Gris', paint:'Verde', tiles:{},
+    wall:'Hueso', model:'regular', pattern:'Ajedrez', colA:'Negro', colB:'Gris', colC:'Rojo', paint:'Verde', tiles:{},
     rampColor:'Negro', ramps:{}, openings:[], objects:[], contact:{name:'', phone:'', city:'', notes:''}};
 }
 let S = freshDesign();
@@ -705,7 +705,9 @@ const PATTERNS = [
   {id:'Diagonal', f:(i,j) => (i+j)%5 < 2 ? 'B' : 'A'},
   {id:'Centro',   f:(i,j,ni,nj) => (Math.abs(i-(ni-1)/2) < ni*.2 && Math.abs(j-(nj-1)/2) < nj*.2) ? 'B' : 'A'},
   {id:'Franjas',  f:(i,j) => j%3 === 0 ? 'B' : 'A'},
-  {id:'Marco',    f:(i,j) => (i%5 === 0 || j%5 === 0) ? 'B' : 'A'},
+  // ring = qué tan adentro está la losa (0 = borde). Los marcos van por todo el perímetro, como en Swisstrax.
+  {id:'Marco',    f:(i,j,ni,nj) => Math.min(i, j, ni-1-i, nj-1-j) === 0 ? 'B' : 'A'},
+  {id:'Marco doble', usesC:true, f:(i,j,ni,nj) => { const k = Math.min(i, j, ni-1-i, nj-1-j); return k === 0 ? 'A' : k === 1 ? 'C' : ((i+j)%2 ? 'B' : 'A'); }},   // borde, segundo marco y ajedrez
 ];
 let tileCache = {key:''};
 // Área (cm²) del piso que cae dentro de una losa: recorta el polígono contra el cuadrado de la losa (Sutherland–Hodgman)
@@ -746,7 +748,7 @@ function floorTiles(){
 function tileColor(i, j){
   const k = i+','+j; if (S.tiles[k]) return S.tiles[k];
   const {ni, nj, i0, j0} = floorTiles(), pat = PATTERNS.find(p => p.id === S.pattern) || PATTERNS[0];
-  return pat.f(i - i0, j - j0, ni, nj) === 'B' ? S.colB : S.colA;
+  const v = pat.f(i - i0, j - j0, ni, nj); return v === 'B' ? S.colB : v === 'C' ? (S.colC || 'Rojo') : S.colA;
 }
 // Texturas: tus imágenes de losa se aplican sobre el color de cada baldosa
 const IMG = {};
@@ -947,13 +949,15 @@ function renderInspectorBody(){
     const slot = (k, label, cid) => { const b = h(`<button class="slot" aria-pressed="${UI.slot===k}" aria-label="${label}: ${cid}. Cambiar color"><i style="background:${col(cid).hex}"></i><span>${label}<small>${cid}</small></span></button>`); b.onclick = () => { UI.slot = UI.slot === k && k !== 'paint' ? 'paint' : k; renderInspector(); }; return b; };
     const pg = add(h(`<div class="group"><h3>1 · Patrón de base</h3><div class="chips"></div><div class="pair"></div></div>`));
     PATTERNS.forEach(p => { const b = h(`<button class="chip" aria-pressed="${S.pattern===p.id}"><canvas width="36" height="36"></canvas>${p.id}</button>`);
-      const x = b.querySelector('canvas').getContext('2d'); for (let j=0;j<6;j++) for (let i=0;i<6;i++){ x.fillStyle = col(p.f(i,j,6,6)==='B'?S.colB:S.colA).hex; x.fillRect(i*6,j*6,6,6); }
+      const x = b.querySelector('canvas').getContext('2d'); for (let j=0;j<6;j++) for (let i=0;i<6;i++){ const v = p.f(i,j,6,6); x.fillStyle = col(v==='B'?S.colB:v==='C'?(S.colC||'Rojo'):S.colA).hex; x.fillRect(i*6,j*6,6,6); }
       b.onclick = () => { S.pattern = p.id; S.tiles = {}; commit(); renderInspector(); refresh(); }; pg.querySelector('.chips').append(b); });
-    pg.querySelector('.pair').append(slot('A', 'Color principal', S.colA)); if (S.pattern !== 'Uniforme') pg.querySelector('.pair').append(slot('B', 'Color del patrón', S.colB));
-    if (UI.slot === 'A' || UI.slot === 'B') pg.append(palette(UI.slot === 'A' ? S.colA : S.colB, c => UI.slot === 'A' ? S.colA = c : S.colB = c));
+    const pc = PATTERNS.find(p => p.id === S.pattern);
+    pg.querySelector('.pair').append(slot('A', pc?.usesC ? 'Borde y ajedrez' : 'Color principal', S.colA)); if (S.pattern !== 'Uniforme') pg.querySelector('.pair').append(slot('B', pc?.usesC ? 'Ajedrez' : S.pattern === 'Marco' ? 'Color del marco' : 'Color del patrón', S.colB));
+    if (pc?.usesC) pg.querySelector('.pair').append(slot('C', 'Segundo marco', S.colC || 'Rojo'));
+    if (UI.slot === 'A' || UI.slot === 'B' || UI.slot === 'C') pg.append(palette(UI.slot === 'A' ? S.colA : UI.slot === 'B' ? S.colB : (S.colC || 'Rojo'), c => UI.slot === 'A' ? S.colA = c : UI.slot === 'B' ? S.colB = c : S.colC = c));
     const tg = add(h(`<div class="group"><h3>2 · Personaliza losa por losa</h3><div class="tools"></div></div>`));
     [['brush','Pincel','brush'],['rect','Área','rect'],['fill','Relleno','fill'],['pick','Copiar','pick']].forEach(([k, l, ic]) => { const b = h(`<button class="tool" aria-pressed="${UI.tool===k}">${ico(ic)}${l}</button>`); b.onclick = () => { UI.tool = k; UI.slot = 'paint'; renderInspector(); renderOverlay(); }; tg.querySelector('.tools').append(b); });
-    if (UI.slot === 'A' || UI.slot === 'B'){ const b = slot('paint', 'Color para pintar', S.paint); tg.append(b); }
+    if (UI.slot === 'A' || UI.slot === 'B' || UI.slot === 'C'){ const b = slot('paint', 'Color para pintar', S.paint); tg.append(b); }
     else { tg.append(h(`<div class="swlbl">Color para pintar: <b>${S.paint}</b></div>`)); tg.append(palette(S.paint, c => S.paint = c)); }
     const r = add(h(`<button class="linkbtn">Borrar lo que pinté y volver al patrón</button>`)); r.onclick = () => { S.tiles = {}; commit(); refresh(); toast('Se restableció el patrón.'); };
   }
@@ -1750,7 +1754,7 @@ if (inFrame && !inClaude()){ const bf = $('#btnFull'); bf.hidden = false;
   bf.addEventListener('click', async ev => { ev.preventDefault(); const w = window.open('', '_blank'); const u = await shareURL(); if (w) w.location = u; else location.href = u; }); }
 const toHex = u8 => Array.from(u8, b => b.toString(16).padStart(2, '0')).join('');
 const fromHex = s2 => new Uint8Array(s2.match(/../g).map(x => parseInt(x, 16)));
-async function packDesign(){ const keep = ['name','mode','shape','pts','units','wall','model','pattern','colA','colB','paint','tiles','rampColor','ramps','openings','objects'];
+async function packDesign(){ const keep = ['name','mode','shape','pts','units','wall','model','pattern','colA','colB','colC','paint','tiles','rampColor','ramps','openings','objects'];
   const o = {}; keep.forEach(k => o[k] = S[k]); o.pts = o.pts.map(q => q.map(v => Math.round(v*10)/10)); const raw = new TextEncoder().encode(JSON.stringify(o));
   if (window.CompressionStream){ const z = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); return 'd-z' + toHex(z); }
   return 'd-j' + toHex(raw); }
