@@ -370,7 +370,7 @@ textarea.copy{width:100%;min-height:96px;border:1px solid var(--line);border-rad
   .seg button{min-width:44px;padding:0 9px}
   .toast{bottom:auto;top:calc(var(--top) + 66px)}
   main.stage{grid-column:1;grid-row:2}
-  aside.insp{grid-column:1;grid-row:3;border-left:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;margin-top:-18px;box-shadow:0 -12px 30px -16px rgba(16,28,20,.35);max-height:52dvh;transition:max-height .3s var(--ease)}
+  aside.insp{grid-column:1;grid-row:3;border-left:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;margin-top:-18px;box-shadow:0 -12px 30px -16px rgba(16,28,20,.35);max-height:44dvh;transition:max-height .3s var(--ease)}
   aside.insp.collapsed{max-height:none}
   aside.insp.collapsed .scroll{display:none}
   .insp .grab{display:flex;align-items:center;justify-content:center;gap:8px;height:44px;flex:none;color:var(--ink-2);font-size:12px;font-weight:700}
@@ -381,7 +381,8 @@ textarea.copy{width:100%;min-height:96px;border:1px solid var(--line);border-rad
   .insp .scroll{padding:4px 16px 14px;gap:18px}
   .insp h2{font-size:21px}
   .navfoot{padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
-  .stage-chip{bottom:30px;font-size:12px}
+  .stage-chip{bottom:30px;font-size:12px;white-space:nowrap;max-width:calc(100% - 28px);overflow:hidden;text-overflow:ellipsis;display:block}
+  .stage-chip > *{display:inline;margin-right:8px}
   .stage-tools{top:12px;right:10px;flex-direction:row;align-items:center;gap:4px;background:rgba(255,255,255,.92);border-radius:12px;padding:3px;box-shadow:0 4px 14px -6px rgba(16,28,20,.3)}
   .stage-tools button{box-shadow:none;background:transparent}
   .stage-tools .zlbl{background:transparent;min-width:34px}
@@ -1165,7 +1166,7 @@ function renderMeasure(){
   });
 }
 // Espacio útil del plano: deja libres la barra de zoom (arriba), el aviso de medidas (abajo) y las cotas de las paredes.
-function mLayout(){ const r = stage.getBoundingClientRect(), b = bbox(poly()), mob = innerWidth <= 860, top = mob ? 68 : 70, bot = mob ? 74 : 60, side = mob ? 16 : 60, lab = 48;
+function mLayout(){ const r = stage.getBoundingClientRect(), b = bbox(poly()), mob = innerWidth <= 860, top = mob ? 104 : 84, bot = mob ? 88 : 72, side = mob ? 16 : 104, lab = 50;   // deja libres las medidas: barra de botones arriba y el aviso abajo
   const kb = Math.max(b.w/Math.max(r.width - 2*side - 2*lab, 60), b.h/Math.max(r.height - top - bot - 2*lab, 60)); return {r, b, kb, midY:(top + r.height - bot)/2}; }
 function mZoomAt(px, py, z){ // mantiene fijo el punto bajo el cursor
   const L = mLayout(), r = L.r, b = L.b, k = mView.w/Math.max(r.width, 1), wx = mView.x + px*k, wy = mView.y + py*k, nk = L.kb/z;
@@ -1198,7 +1199,7 @@ let T2 = {s:1, ox:0, oy:0, dpr:1};
 function fit2D(){
   const r = stage.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
   if (cv.width !== Math.round(r.width*dpr) || cv.height !== Math.round(r.height*dpr)){ cv.width = Math.round(r.width*dpr); cv.height = Math.round(r.height*dpr); }
-  const P = poly(), b = bbox(P), pad = CONFIG.wallT + 34, mob = innerWidth <= 860, top = mob ? 92 : 84, bot = mob ? 84 : 70, side = mob ? 40 : 104;   // margen para las medidas de los lados y los botones
+  const P = poly(), b = bbox(P), pad = CONFIG.wallT + 34, mob = innerWidth <= 860, top = mob ? 108 : 84, bot = mob ? 104 : 70, side = mob ? 40 : 104;   // margen para las medidas de los lados y los botones
   const s0 = Math.min((r.width - 2*side)/(b.w + 2*pad), (r.height - top - bot)/(b.h + 2*pad)), s = s0*UI.zoom;
   const cxw = b.x0 + b.w/2, cyw = b.y0 + b.h/2, midY = (top + r.height - bot)/2;
   T2 = {s:s*dpr, ox:(r.width/2 + UI.pan.x - cxw*s)*dpr, oy:(midY + UI.pan.y - cyw*s)*dpr, dpr, s0, cxw, cyw, midY, W:r.width, H:r.height};
@@ -1280,13 +1281,19 @@ function drawRamps(c, T){
 }
 // Medida de cada lado, siempre visible en el plano 2D (fuera de la pared, derecha y legible aunque se gire el plano)
 function drawDims(c, T, P, id){
-  const px = 1/T.s*T.dpr, wall = S.mode === 'garage' ? CONFIG.wallT*2 + 2 : 0, extra = id === 'ramps' ? 58 : 20;
+  const px = 1/T.s*T.dpr, wall = S.mode === 'garage' ? CONFIG.wallT*2 + 2 : 0, extra = id === 'ramps' ? 58 : 20, placed = [];
   c.save(); c.font = `700 ${12*T.dpr}px Manrope, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
-  P.forEach((_, i) => { const e = edgeInfo(P, i); if (e.len*T.s < 24*T.dpr) return;
-    const off = wall + extra*px, [X, Y] = W2S(e.mx + e.nx*off, e.my + e.ny*off, T), t = fmtSide(e.len);
+  // primero los lados largos; si una etiqueta choca con otra, se aleja de la pared (y si aún choca, no se dibuja)
+  P.map((_, i) => edgeInfo(P, i)).sort((a, b) => b.len - a.len).forEach(e => { if (e.len*T.s < 24*T.dpr) return;
+    const t = fmtSide(e.len), w = c.measureText(t).width + 14*T.dpr, hh = 20*T.dpr;
     let a = Math.atan2(e.dy, e.dx) + (UI.rot || 0); while (a > Math.PI/2) a -= Math.PI; while (a <= -Math.PI/2) a += Math.PI;   // texto siempre derecho
-    c.save(); c.translate(X, Y); c.rotate(a - (UI.rot || 0));
-    const w = c.measureText(t).width + 14*T.dpr, hh = 20*T.dpr;
+    const ca = Math.abs(Math.cos(a)), sa = Math.abs(Math.sin(a)), bw = (w*ca + hh*sa)/2 + 3*T.dpr, bh = (w*sa + hh*ca)/2 + 3*T.dpr;
+    let spot = null;
+    for (const more of [0, 26, 52]){ const off = wall + (extra + more)*px, [X, Y] = W2S(e.mx + e.nx*off, e.my + e.ny*off, T);
+      const co = Math.cos(UI.rot || 0), si = Math.sin(UI.rot || 0), cx = c.canvas.width/2, cy = c.canvas.height/2, sx = cx + (X - cx)*co - (Y - cy)*si, sy = cy + (X - cx)*si + (Y - cy)*co;   // posición en pantalla (para ver choques)
+      if (!placed.some(q => Math.abs(q.x - sx) < q.w + bw && Math.abs(q.y - sy) < q.h + bh)){ spot = {X, Y, sx, sy}; break; } }
+    if (!spot) return; placed.push({x:spot.sx, y:spot.sy, w:bw, h:bh});
+    c.save(); c.translate(spot.X, spot.Y); c.rotate(a - (UI.rot || 0));
     c.fillStyle = 'rgba(255,255,255,.94)'; c.beginPath(); c.roundRect ? c.roundRect(-w/2, -hh/2, w, hh, hh/2) : c.rect(-w/2, -hh/2, w, hh); c.fill();
     c.strokeStyle = 'rgba(29,41,34,.18)'; c.lineWidth = T.dpr; c.stroke(); c.fillStyle = '#1d2922'; c.fillText(t, 0, .5*T.dpr); c.restore(); });
   c.restore();
