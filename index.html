@@ -73,6 +73,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .btn-lime:hover{background:var(--lime-hi)}
 .btn-ghost{background:rgba(255,255,255,.07);color:var(--chrome-ink);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
 .btn-ghost:hover{background:rgba(255,255,255,.12)}
+.fullnote{margin:-6px 0 0;font-size:12.5px;color:var(--chrome-dim)}
 .facts{display:flex;flex-wrap:wrap;gap:8px 22px;padding:0;margin:0;list-style:none;color:var(--chrome-dim);font-size:13px}
 .facts li{display:flex;align-items:center;gap:8px}
 .facts li::before{content:"";width:6px;height:6px;border-radius:2px;background:var(--lime)}
@@ -353,7 +354,7 @@ textarea.copy{width:100%;min-height:96px;border:1px solid var(--line);border-rad
   #welcome{grid-template-columns:1fr;align-content:start;padding-block:26px 40px}
   #welcome .copy{display:contents}
   #welcome .logo-full{order:0;width:200px}#welcome h1{order:1;font-size:52px}#welcome .lead{order:2}
-  #welcome .hero{order:3;margin:-6px -10px}#welcome .ctas{order:4}#welcome .facts{order:5}
+  #welcome .hero{order:3;margin:-6px -10px}#welcome .ctas{order:4}#welcome .fullnote{order:4}#welcome .facts{order:5}
   #welcome .ctas .btn{flex:1 1 100%;justify-content:center}
   #app{grid-template-columns:minmax(0,1fr);grid-template-rows:var(--top) minmax(0,1fr) auto}
   nav.rail{display:none}
@@ -411,6 +412,7 @@ textarea.copy{width:100%;min-height:96px;border:1px solid var(--line);border-rad
       <button class="btn btn-lime" id="btnStart">Comenzar mi diseño <svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       <button class="btn btn-ghost" id="btnContinue" hidden>Continuar mi diseño</button>
     </div>
+    <p class="fullnote" id="fullNote" hidden>Se abre en pantalla completa para que tengas más espacio.</p>
     <ul class="facts"><li>Losas de 15.75″</li><li>10 colores</li><li>Vista 3D</li><li>Gratis y sin registrarte</li></ul>
   </div>
   <div class="hero" id="hero" aria-hidden="true"></div>
@@ -2012,6 +2014,14 @@ addEventListener('keydown', ev => {
 new ResizeObserver(() => { if (app.hidden) return; if (!cv.hidden) draw2D(); if (!$('#v-measure').hidden && !mDrag) renderMeasure(); if (!cv3.hidden) resize3D(); }).observe(stage);
 function enterApp(step){ welcome.hidden = true; app.hidden = false; UI.maxStep = Math.max(UI.maxStep, step); go(step); }
 function updateWelcome(){ const cur = store.get('gte38_current', null); $('#btnContinue').hidden = !cur; }
+// Dentro de otra página (Wix) en un celular, el recuadro es muy pequeño para diseñar:
+// "Comenzar" y "Continuar" abren el diseñador en una pestaña nueva, a pantalla completa.
+const embedSmall = () => inFrame && !inClaude() && (innerWidth <= 860 || matchMedia('(pointer:coarse)').matches);
+const baseURL = () => location.href.split('#')[0].split('?')[0];
+function openFull(urlP){ const w = window.open('', '_blank'); Promise.resolve(urlP).then(u => { if (w) w.location = u; else location.href = u; }); }
+$('#btnStart').addEventListener('click', ev => { if (!embedSmall()) return; ev.stopImmediatePropagation(); openFull(baseURL() + '?empezar=1'); }, true);
+$('#btnContinue').addEventListener('click', ev => { if (!embedSmall()) return; ev.stopImmediatePropagation(); const cur = store.get('gte38_current', null);
+  if (cur){ S = Object.assign(freshDesign(), migrate(cur)); tileCache.key = ''; openFull(shareURL()); } else openFull(baseURL() + '?empezar=1'); }, true);
 $('#btnStart').onclick = () => { const cur = store.get('gte38_current', null);
   if (cur && cur.updated){ const all = store.get('gte38_designs', {}); all[cur.id] = cur; store.set('gte38_designs', all); S = freshDesign(); placeDefaults(); tileCache.key = ''; hist = []; fut = []; lastSnap = snap(); }
   autosave(); enterApp(0); };
@@ -2020,6 +2030,9 @@ $('#btnContinue').onclick = () => { const cur = store.get('gte38_current', null)
   document.documentElement.lang = 'es'; $('#logoFull').src = LOGO.logoFull; $('#logoMark').src = LOGO.logoMark;
   $('#hero').innerHTML = heroSVG(); buildRail(); placeDefaults(); lastSnap = snap();
   updateWelcome(); openSharedFromHash();
+  if (embedSmall()) $('#fullNote').hidden = false;
+  // abierto desde el botón de la página de Wix: entra directo al paso 1 con un diseño nuevo
+  if (/[?&]empezar=1/.test(location.search) && !location.hash){ history.replaceState(null, '', baseURL()); $('#btnStart').click(); }
   // En la página publicada en Claude, las imágenes se guardan con el permiso de descargas del visor
   if (inClaude()) claude.use('downloads').then(d => { DL = d; }).catch(() => {});
 })();
