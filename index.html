@@ -73,6 +73,9 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .btn-lime:hover{background:var(--lime-hi)}
 .btn-ghost{background:rgba(255,255,255,.07);color:var(--chrome-ink);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
 .btn-ghost:hover{background:rgba(255,255,255,.12)}
+.btn-wa{background:transparent;color:#7ee2a8;box-shadow:inset 0 0 0 1.5px rgba(126,226,168,.55);text-decoration:none}
+.btn-wa:hover{background:rgba(126,226,168,.1)}
+#welcome .hero canvas{width:100%;max-width:820px;aspect-ratio:1.25/1;display:block;cursor:grab}
 .fullnote{margin:-6px 0 0;font-size:12.5px;color:var(--chrome-dim)}
 .facts{display:flex;flex-wrap:wrap;gap:8px 22px;padding:0;margin:0;list-style:none;color:var(--chrome-dim);font-size:13px}
 .facts li{display:flex;align-items:center;gap:8px}
@@ -405,12 +408,12 @@ textarea.copy{width:100%;min-height:96px;border:1px solid var(--line);border-rad
 <!-- ================= BIENVENIDA ================= -->
 <section id="welcome" aria-label="Bienvenida">
   <div class="copy">
-    <img class="logo-full" id="logoFull" alt="Garaje Tu Estilo" width="300" height="199">
     <h1>Diseña el piso de tu <em>garaje</em></h1>
     <p class="lead">Dibuja tu garaje, elige la losa y los colores y míralo en 3D antes de instalar. Cuando te guste, pide tu cotización por WhatsApp.</p>
     <div class="ctas">
       <button class="btn btn-lime" id="btnStart">Comenzar mi diseño <svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       <button class="btn btn-ghost" id="btnContinue" hidden>Continuar mi diseño</button>
+      <a class="btn btn-wa" id="btnAsesor" target="_blank" rel="noopener"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l1.4-4.2A8 8 0 1 1 8.2 18.6z"/></svg>Hablar con un asesor</a>
     </div>
     <p class="fullnote" id="fullNote" hidden>Se abre en pantalla completa para que tengas más espacio.</p>
     <ul class="facts"><li>Losas de 15.75″</li><li>10 colores</li><li>Vista 3D</li><li>Gratis y sin registrarte</li></ul>
@@ -812,6 +815,72 @@ function shapeThumb(sh, garage){
   const xs = pts.map(p=>p[0]), ys = pts.map(p=>p[1]), vx = Math.min(...xs)-.15, vy = Math.min(...ys)-.15;
   return `<svg class="thumb" viewBox="${vx} ${vy} ${Math.max(...xs)-vx+.15} ${Math.max(...ys)-vy+.15}" aria-hidden="true"><defs><clipPath id="${cid}"><polygon points="${fp}"/></clipPath></defs>${walls}${slab}
     <polygon points="${fp}" fill="#c9d1cb" stroke="#1d2922" stroke-width=".045"/><g clip-path="url(#${cid})" stroke="#a7b1aa" stroke-width=".02">${grid}</g></svg>`;
+}
+// ===== Portada: garaje en 3D animado (el piso cambia de patrón en una ola, la cámara gira despacio, el auto adentro) =====
+let HERO = null;
+function startHero3D(){
+  const host = $('#hero'); if (!window.THREE || !host || HERO) return;
+  try {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const c = document.createElement('canvas'), renderer = new THREE.WebGLRenderer({canvas:c, antialias:true, alpha:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.outputEncoding = THREE.sRGBEncoding; renderer.setClearColor(0x000000, 0);
+    const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(28, 1.25, .1, 100);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x2b332e, .85)); const sun = new THREE.DirectionalLight(0xffffff, .75); sun.position.set(-4, 9, 6); scene.add(sun);
+    const lin = hex => new THREE.Color(hex).convertSRGBToLinear(), g = new THREE.Group(); scene.add(g);
+    const NI = 17, NJ = 19, T = .4, FW = NI*T, FL = NJ*T;                                                       // piso de 6.8 × 7.6 m
+    // base oscura bajo el piso y paredes (fondo y lado izquierdo), como en el dibujo anterior
+    const base = new THREE.Mesh(new THREE.BoxGeometry(FW + .12, .14, FL + .12), mat('#151b17', {roughness:.9})); base.position.y = -.07; g.add(base);
+    const wallM = mat('#e7ece8', {roughness:.95}), wallM2 = mat('#c3ccc5', {roughness:.95}), WH = 2.5;
+    const back = new THREE.Mesh(new THREE.BoxGeometry(FW + .12, WH, .1), wallM); back.position.set(0, WH/2, -FL/2 - .11); g.add(back);
+    const left = new THREE.Mesh(new THREE.BoxGeometry(.1, WH, FL + .12), wallM2); left.position.set(-FW/2 - .11, WH/2, 0); g.add(left);
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.1), new THREE.MeshStandardMaterial({map:garageTex(), roughness:.8})); door.position.set(1.2, 1.06, -FL/2 - .055); g.add(door);
+    for (const z of [-1.2, .9]){ const w = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .75), mat('#a9c9dc', {roughness:.2, metalness:.1})); w.position.set(-FW/2 - .055, 1.6, z); w.rotation.y = Math.PI/2; g.add(w); }
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(.55, .95, 1.5), mat('#1e2326', {roughness:.6})); cab.position.set(-FW/2 + .3, .48, -2.2); g.add(cab);
+    const cabTop = new THREE.Mesh(new THREE.BoxGeometry(.58, .04, 1.54), mat(ACCENT, {roughness:.5})); cabTop.position.set(-FW/2 + .3, .97, -2.2); g.add(cabTop);
+    // losas: una sola malla con un color por losa, con la textura de la losa Regular
+    const tileGeo = new THREE.BoxGeometry(T*.985, .035, T*.985), tileMat = new THREE.MeshStandardMaterial({roughness:.7});
+    if (TEX.regTile){ new THREE.TextureLoader().load(TEX.regTile, t => { t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; tileMat.map = t; tileMat.needsUpdate = true; }); }
+    const N = NI*NJ, tiles = new THREE.InstancedMesh(tileGeo, tileMat, N), dummy = new THREE.Object3D(); g.add(tiles);
+    const ramp = new THREE.Mesh(new THREE.BoxGeometry(FW, .02, .1), mat('#16181a', {roughness:.8})); ramp.position.set(0, .01, FL/2 + .05); g.add(ramp);
+    const C = id => lin(col(id).hex), ring = (i, j) => Math.min(i, j, NI-1-i, NJ-1-j);
+    const PATS = [
+      (i, j) => (i + j) % 2 ? C('Gris') : C('Negro'),
+      (i, j) => { const k = ring(i, j); return k === 0 ? C('Negro') : k === 1 ? C('Rojo') : ((i + j) % 2 ? C('Gris') : C('Negro')); },
+      (i, j) => (i === 4 || i === 12) ? C('Amarillo') : ((i + j) % 2 ? C('Gris') : C('Negro')),
+      (i, j) => ring(i, j) === 0 ? C('Azul') : ((i + j) % 2 ? C('Blanco') : C('Gris')),
+      (i, j) => (i + j) % 5 < 2 ? C('Verde') : C('Negro'),
+    ];
+    const cur = [], from = [], start = new Float32Array(N); let pat = 0;
+    for (let j = 0; j < NJ; j++) for (let i = 0; i < NI; i++){ const k = j*NI + i, cc = PATS[0](i, j); cur[k] = cc.clone(); from[k] = cc.clone(); start[k] = -1;
+      dummy.position.set(-FW/2 + T/2 + i*T, .0175, -FL/2 + T/2 + j*T); dummy.updateMatrix(); tiles.setMatrixAt(k, dummy.matrix); tiles.setColorAt(k, cc); }
+    // el auto deportivo eléctrico estacionado
+    const d = objDef('gtelec'), car = new THREE.Group(); buildGT(car, d, d.w*.01, d.l*.01, d.h*.01); car.position.set(1.2, .035, .55); car.rotation.y = 0; g.add(car);
+    host.innerHTML = ''; host.append(c);
+    let t0 = performance.now(), nextSwap = t0 + 2600, raf = 0, angle = 0, drag = null;
+    const resize = () => { const w = host.clientWidth || 600, h = Math.round(w/1.25); renderer.setSize(w, h, false); cam.aspect = w/h; cam.updateProjectionMatrix(); };
+    new ResizeObserver(resize).observe(host); resize();
+    // girar con el dedo o el mouse (sin animación si la persona pidió menos movimiento)
+    c.addEventListener('pointerdown', e => { drag = {x:e.clientX, a:angle}; c.setPointerCapture(e.pointerId); c.style.cursor = 'grabbing'; });
+    c.addEventListener('pointermove', e => { if (drag) angle = drag.a + (e.clientX - drag.x)*.008; });
+    const up = () => { drag = null; c.style.cursor = ''; }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+    const frame = now => {
+      if (welcome.hidden || document.hidden){ raf = 0; return; }
+      const t = (now - t0)/1000;
+      if (!reduce && !drag) angle = Math.sin(t*.22)*.42;
+      const R = 15.8, a = .78 + angle; cam.position.set(Math.sin(a)*R, 10.8, Math.cos(a)*R); cam.lookAt(.75, .6, .6);
+      if (!reduce && now > nextSwap){ pat = (pat + 1) % PATS.length; nextSwap = now + 3400;   // ola de color desde la esquina de la entrada
+        for (let j = 0; j < NJ; j++) for (let i = 0; i < NI; i++){ const k = j*NI + i; from[k].copy(cur[k]); start[k] = now + (i + (NJ - 1 - j))*38; } }
+      let dirty = false;
+      for (let j = 0; j < NJ; j++) for (let i = 0; i < NI; i++){ const k = j*NI + i; if (start[k] < 0 || now < start[k]) continue;
+        const p = Math.min(1, (now - start[k])/260), tgt = PATS[pat](i, j); cur[k].copy(from[k]).lerp(tgt, p); tiles.setColorAt(k, cur[k]);
+        dummy.position.set(-FW/2 + T/2 + i*T, .0175 + Math.sin(p*Math.PI)*.06, -FL/2 + T/2 + j*T); dummy.updateMatrix(); tiles.setMatrixAt(k, dummy.matrix);
+        if (p >= 1) start[k] = -1; dirty = true; }
+      if (dirty){ tiles.instanceColor.needsUpdate = true; tiles.instanceMatrix.needsUpdate = true; }
+      renderer.render(scene, cam); raf = requestAnimationFrame(frame); };
+    const run = () => { if (!raf && !welcome.hidden) raf = requestAnimationFrame(frame); };
+    document.addEventListener('visibilitychange', run);
+    HERO = {run}; run();
+  } catch(e){ /* sin 3D: se queda el dibujo */ }
 }
 function heroSVG(){
   const W=8, L=8, H=5; let s = '';
@@ -2004,7 +2073,7 @@ const endSheet = ev => { if (!sheetDrag) return; const {dy, moved} = sheetDrag, 
   ev.preventDefault(); };
 $('#grab').addEventListener('pointerup', endSheet); $('#grab').addEventListener('pointercancel', () => { sheetDrag = null; $('#insp').classList.remove('dragging'); $('#insp').style.transform = ''; });
 $('#grab').addEventListener('click', ev => { if (ev.detail === 0) setSheet(!$('#insp').classList.contains('collapsed')); });   // teclado (Enter / espacio)
-$('#btnHome').onclick = () => { app.hidden = true; welcome.hidden = false; stop3D(); updateWelcome(); };
+$('#btnHome').onclick = () => { app.hidden = true; welcome.hidden = false; stop3D(); updateWelcome(); HERO?.run(); };
 addEventListener('keydown', ev => {
   if (app.hidden || document.querySelector('.modal')) return; const typing = /INPUT|TEXTAREA/.test(document.activeElement?.tagName);
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z' && !typing){ ev.preventDefault(); ev.shiftKey ? redo() : undo(); }
@@ -2027,9 +2096,11 @@ $('#btnStart').onclick = () => { const cur = store.get('gte38_current', null);
   autosave(); enterApp(0); };
 $('#btnContinue').onclick = () => { const cur = store.get('gte38_current', null); if (cur){ S = Object.assign(freshDesign(), migrate(cur)); tileCache.key = ''; lastSnap = snap(); } enterApp(Math.min(3, STEPS.length - 1)); };
 (function start(){
-  document.documentElement.lang = 'es'; $('#logoFull').src = LOGO.logoFull; $('#logoMark').src = LOGO.logoMark;
+  document.documentElement.lang = 'es'; $('#logoMark').src = LOGO.logoMark;
   $('#hero').innerHTML = heroSVG(); buildRail(); placeDefaults(); lastSnap = snap();
   updateWelcome(); openSharedFromHash();
+  $('#btnAsesor').href = `https://wa.me/${CONFIG.whatsapp}?text=` + encodeURIComponent('Hola, quiero información sobre pisos de losas para mi garaje.');
+  if (window.THREE) startHero3D(); else addEventListener('load', () => startHero3D());
   if (embedSmall()) $('#fullNote').hidden = false;
   // abierto desde el botón de la página de Wix: entra directo al paso 1 con un diseño nuevo
   if (/[?&]empezar=1/.test(location.search) && !location.hash){ history.replaceState(null, '', baseURL()); $('#btnStart').click(); }
