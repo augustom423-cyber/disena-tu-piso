@@ -20,11 +20,11 @@
   --chrome-2:#1f2b24;
   --chrome-ink:#e8efe9;
   --chrome-dim:#9fb0a5;
-  --lime:#d3d813;        /* verde del logo: solo como fondo o sobre oscuro (1,5:1 sobre blanco) */
-  --lime-hi:#e1e54d;
-  --lime-tint:#f7f8d9;   /* fondo de seleccionado */
+  --lime:#d3ff00;        /* verde del logo: solo como fondo o sobre oscuro (1,5:1 sobre blanco) */
+  --lime-hi:#e2ff4d;
+  --lime-tint:#f6ffd4;   /* fondo de seleccionado */
   --lime-ink:#16200c;    /* texto sobre lima: 10,9:1 */
-  --lime-deep:#5c5f00;   /* lima legible sobre blanco: 6,8:1 */
+  --lime-deep:#4f6100;   /* lima legible sobre blanco: 6,8:1 */
   --focus:#121a15;
   --stage:#e9eee9;       /* fondo del lienzo */
   --panel:#ffffff;
@@ -49,7 +49,7 @@ body{margin:0;background:var(--stage);color:var(--ink);font-family:var(--font-ui
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
 button:disabled{cursor:not-allowed;opacity:.45}
 input,textarea,select{font:inherit;color:var(--ink);caret-color:var(--lime-deep)}
-:focus-visible{outline:3px solid var(--focus);outline-offset:2px;box-shadow:0 0 0 6px rgba(211,216,19,.75)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;box-shadow:0 0 0 6px rgba(211,255,0,.75)}
 #welcome :focus-visible,header.top :focus-visible,nav.rail :focus-visible{outline-color:var(--lime);box-shadow:none}
 ::placeholder{color:#66756b;opacity:1}
 .mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
@@ -70,7 +70,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .ctas{display:flex;flex-wrap:wrap;gap:10px}
 .btn{height:52px;padding:0 22px;border-radius:999px;font-weight:700;font-size:15px;display:inline-flex;align-items:center;gap:10px;transition:background .18s var(--ease),transform .18s var(--ease),box-shadow .18s}
 .btn:active{transform:scale(.98)}
-.btn-lime{background:var(--lime);color:var(--lime-ink);box-shadow:0 6px 20px -6px rgba(211,216,19,.55)}
+.btn-lime{background:var(--lime);color:var(--lime-ink);box-shadow:0 6px 20px -6px rgba(211,255,0,.55)}
 .btn-lime:hover{background:var(--lime-hi)}
 .btn-ghost{background:rgba(255,255,255,.07);color:var(--chrome-ink);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
 .btn-ghost:hover{background:rgba(255,255,255,.12)}
@@ -122,7 +122,7 @@ nav.rail{grid-row:2;background:var(--chrome);display:flex;flex-direction:column;
 main.stage{grid-row:2;grid-column:2;position:relative;overflow:hidden;min-width:0;min-height:0;background:
   radial-gradient(circle at 1px 1px,rgba(29,41,34,.10) 1px,transparent 1.2px) 0 0/22px 22px,var(--stage)}
 #cv2d,#cv3d{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
-#cv2d:focus-visible{outline:3px solid var(--focus);outline-offset:-6px;box-shadow:inset 0 0 0 9px rgba(211,216,19,.6)}
+#cv2d:focus-visible{outline:3px solid var(--focus);outline-offset:-6px;box-shadow:inset 0 0 0 9px rgba(211,255,0,.6)}
 .list{display:flex;flex-direction:column;gap:6px}
 .li{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 6px 6px 12px;border-radius:10px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line);font-size:13px;font-weight:700;text-align:left}
 .li[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--ink);background:var(--lime-tint)}
@@ -181,7 +181,7 @@ aside.insp{grid-row:2;grid-column:3;background:var(--panel);border-left:1px soli
 .opt{position:relative;border-radius:var(--r);background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line);padding:10px 10px 9px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;font-size:12.5px;font-weight:700;transition:box-shadow .18s var(--ease),background .18s}
 .opt:hover{background:#edf3ee}
 .opt[aria-pressed="true"]{background:var(--lime-tint);box-shadow:inset 0 0 0 2px var(--ink)}
-.opt[aria-pressed="true"]::after{content:"";position:absolute;top:8px;right:8px;width:18px;height:18px;border-radius:50%;background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d3d813' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E") center/12px no-repeat}
+.opt[aria-pressed="true"]::after{content:"";position:absolute;top:8px;right:8px;width:18px;height:18px;border-radius:50%;background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d3ff00' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E") center/12px no-repeat}
 .opt svg.thumb{width:100%;height:auto;max-height:92px}
 .opt small{font-weight:600;color:var(--ink-2);font-size:11.5px}
 .toggle2{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border-radius:12px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line)}
@@ -195,13 +195,13 @@ aside.insp{grid-row:2;grid-column:3;background:var(--panel);border-left:1px soli
 .walls .unitwrap{position:relative}
 .walls .unitwrap span{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-family:var(--font-mono);color:var(--ink-2);font-size:12px;pointer-events:none}
 .walls input{width:100%;height:44px;border-radius:9px;border:1px solid var(--line);background:var(--panel);padding:0 20px 0 9px;font-family:var(--font-mono);font-size:15px;color:var(--ink)}
-.walls input:focus{border-color:var(--ink);box-shadow:0 0 0 4px rgba(211,216,19,.7);outline:none}
+.walls input:focus{border-color:var(--ink);box-shadow:0 0 0 4px rgba(211,255,0,.7);outline:none}
 .field .ftin{display:grid;grid-template-columns:1.35fr 1fr;gap:6px}
 .field .ftin input{padding:0 20px 0 9px}
 .field .unitwrap{position:relative}
 .field .unitwrap span{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-family:var(--font-mono);color:var(--ink-2);font-size:12px;pointer-events:none}
 .field input{width:100%;height:44px;border-radius:9px;border:1px solid var(--line);background:var(--panel);padding:0 26px 0 11px;font-family:var(--font-mono);font-size:15px;color:var(--ink);transition:border-color .15s,box-shadow .15s}
-.field input:focus{border-color:var(--ink);box-shadow:0 0 0 4px rgba(211,216,19,.7);outline:none}
+.field input:focus{border-color:var(--ink);box-shadow:0 0 0 4px rgba(211,255,0,.7);outline:none}
 .stat{display:flex;justify-content:space-between;align-items:baseline;padding:12px 14px;border-radius:var(--r);background:var(--panel-2)}
 .stat b{font-family:var(--font-mono);font-size:17px}
 .notice{border-radius:var(--r);background:var(--lime-tint);color:#3a3c00;padding:11px 13px;font-size:12.5px;line-height:1.5}
@@ -254,7 +254,7 @@ aside.insp{grid-row:2;grid-column:3;background:var(--panel);border-left:1px soli
 .form{display:flex;flex-direction:column;gap:10px}
 .form label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:700;color:var(--ink-2)}
 .form input,.form textarea{border:1px solid var(--line);border-radius:9px;padding:11px 12px;background:var(--panel);font-size:16px;font-family:var(--font-ui)}
-.form input:focus,.form textarea:focus{border-color:var(--ink);box-shadow:0 0 0 4px rgba(211,216,19,.7);outline:none}
+.form input:focus,.form textarea:focus{border-color:var(--ink);box-shadow:0 0 0 4px rgba(211,255,0,.7);outline:none}
 .form input[aria-invalid="true"]{border-color:var(--danger)}
 .err{color:var(--danger);font-size:12px;font-weight:700}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -476,7 +476,7 @@ Object.assign(TEX, {"rampPhoto": "data:image/webp;base64,UklGRpIXAABXRUJQVlA4IIY
 /* =========================================================
    CONFIGURACIÓN DEL NEGOCIO — edita aquí.
    ========================================================= */
-const ACCENT = '#d3d813';               // verde del logo
+const ACCENT = '#d3ff00';               // verde del logo
 const CONFIG = {
   whatsapp: '17876619995',            // número con código de país, solo dígitos. Ej.: '17875551234'
   // Enlace público de la página publicada en Claude; los diseños compartidos desde ahí se abren con este enlace.
@@ -521,7 +521,7 @@ const CONFIG = {
     {id:'Beige', hex:'#c9b79a'}, {id:'Gris claro', hex:'#c9cdc9'}, {id:'Cemento', hex:'#a4a8a3'}, {id:'Gris oscuro', hex:'#6e7470'},
     {id:'Carbón', hex:'#4a514c'}, {id:'Negro', hex:'#26292a'}, {id:'Salvia', hex:'#b7c4b0'}, {id:'Verde bosque', hex:'#3f5a45'},
     {id:'Azul cielo', hex:'#b9d0e0'}, {id:'Azul marino', hex:'#25374f'}, {id:'Terracota', hex:'#b8674a'}, {id:'Rojo', hex:'#a8322f'},
-    {id:'Amarillo', hex:'#e6c74a'}, {id:'Verde GTE', hex:'#d3d813'},
+    {id:'Amarillo', hex:'#e6c74a'}, {id:'Verde GTE', hex:'#d3ff00'},
   ],
   // Ficha de cada losa (se abre con "Ver ficha"). Completa los datos con los de tu proveedor;
   // los campos en null no se muestran al cliente. gallery: claves de imágenes de TEX (fotos de instalaciones).
@@ -1347,7 +1347,7 @@ function drawFloor(c, T, opts={}){
   for (const [i, j] of tl.list){ const X = (tl.gx + i*TILE)*T.s + T.ox, Y = (tl.gy + j*TILE)*T.s + T.oy; if (!UI.rot && (X > cw || Y > ch || X + ts < 0 || Y + ts < 0)) continue; c.fillStyle = col(tileColor(i, j)).hex; c.fillRect(X, Y, ts + .5, ts + .5); drawTileTexture(c, X, Y, ts); }
   if (ts > 8){ c.strokeStyle = 'rgba(0,0,0,.2)'; c.lineWidth = Math.max(1, T.dpr*.6); c.beginPath();   // juntas entre losas (también las cortadas)
     for (const [i, j] of tl.list){ c.rect((tl.gx + i*TILE)*T.s + T.ox, (tl.gy + j*TILE)*T.s + T.oy, ts, ts); } c.stroke(); }
-  if (opts.rect){ const [a, b2] = opts.rect; c.fillStyle = 'rgba(211,216,19,.28)'; c.strokeStyle = ACCENT; c.lineWidth = 2*T.dpr;
+  if (opts.rect){ const [a, b2] = opts.rect; c.fillStyle = 'rgba(211,255,0,.28)'; c.strokeStyle = ACCENT; c.lineWidth = 2*T.dpr;
     const x0 = (tl.gx + Math.min(a[0], b2[0])*TILE)*T.s + T.ox, y0 = (tl.gy + Math.min(a[1], b2[1])*TILE)*T.s + T.oy, w = (Math.abs(a[0]-b2[0]) + 1)*ts, hh = (Math.abs(a[1]-b2[1]) + 1)*ts; c.fillRect(x0, y0, w, hh); c.strokeRect(x0, y0, w, hh); }
   c.restore();
 }
@@ -1391,7 +1391,7 @@ function draw2D(){
   drawFloor(c, T, {rect: paintRect});
   drawRamps(c, T);
   if (id === 'ramps'){ P.forEach((_, i) => { const e = edgeInfo(P, i), on = S.ramps[i] != null, a = W2S(...e.p1), b = W2S(...e.p2);
-      c.save(); c.lineCap = 'round'; c.lineWidth = 10*T.dpr; c.strokeStyle = on ? 'rgba(211,216,19,.0)' : 'rgba(211,216,19,.55)'; c.setLineDash(on ? [] : [2*T.dpr, 12*T.dpr]); c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); c.restore();
+      c.save(); c.lineCap = 'round'; c.lineWidth = 10*T.dpr; c.strokeStyle = on ? 'rgba(211,255,0,.0)' : 'rgba(211,255,0,.55)'; c.setLineDash(on ? [] : [2*T.dpr, 12*T.dpr]); c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); c.restore();
       const m = W2S(e.mx + e.nx*(RAMP_D + 26/T.s*T.dpr), e.my + e.ny*(RAMP_D + 26/T.s*T.dpr)); c.fillStyle = on ? '#1d2922' : '#fff'; c.beginPath(); c.arc(m[0], m[1], 11*T.dpr, 0, Math.PI*2); c.fill();
       c.strokeStyle = on ? '#1d2922' : ACCENT; c.lineWidth = 2*T.dpr; c.stroke();
       const u = 4.5*T.dpr; c.beginPath(); c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = 2.4*T.dpr; c.strokeStyle = on ? ACCENT : '#1d2922';
@@ -1401,7 +1401,7 @@ function draw2D(){
   drawDims(c, T, P, id);
   if (id === 'paint' && UI.cursor && document.activeElement === cv){ const [i, j] = UI.cursor, ts = TILE*T.s, tl = floorTiles(), X = (tl.gx + i*TILE)*T.s + T.ox, Y = (tl.gy + j*TILE)*T.s + T.oy;
     c.lineWidth = 3*T.dpr; c.strokeStyle = '#fff'; c.strokeRect(X + 1.5*T.dpr, Y + 1.5*T.dpr, ts - 3*T.dpr, ts - 3*T.dpr); c.strokeStyle = ACCENT; c.setLineDash([5*T.dpr, 4*T.dpr]); c.strokeRect(X + 1.5*T.dpr, Y + 1.5*T.dpr, ts - 3*T.dpr, ts - 3*T.dpr); c.setLineDash([]);
-    if (UI.rectStart){ const [a, b2] = [UI.rectStart, UI.cursor]; c.fillStyle = 'rgba(211,216,19,.3)'; c.fillRect((tl.gx + Math.min(a[0], b2[0])*TILE)*T.s + T.ox, (tl.gy + Math.min(a[1], b2[1])*TILE)*T.s + T.oy, (Math.abs(a[0] - b2[0]) + 1)*ts, (Math.abs(a[1] - b2[1]) + 1)*ts); } }
+    if (UI.rectStart){ const [a, b2] = [UI.rectStart, UI.cursor]; c.fillStyle = 'rgba(211,255,0,.3)'; c.fillRect((tl.gx + Math.min(a[0], b2[0])*TILE)*T.s + T.ox, (tl.gy + Math.min(a[1], b2[1])*TILE)*T.s + T.oy, (Math.abs(a[0] - b2[0]) + 1)*ts, (Math.abs(a[1] - b2[1]) + 1)*ts); } }
 }
 function drawOpening(c, T, P, o){
   const d = openDef(o.type), e = edgeInfo(P, o.edge), wt = CONFIG.wallT, cx = e.p1[0] + e.dx*e.len*o.t, cy = e.p1[1] + e.dy*e.len*o.t, hw = d.w/2;
@@ -1719,7 +1719,7 @@ async function captureDesign(){
     const logo = new Image(); logo.src = LOGO.logoFull; await logo.decode().catch(() => {});
     if (logo.naturalWidth){ const lh = head*.72, lw = lh*logo.naturalWidth/logo.naturalHeight; x.drawImage(logo, 24*sc, (head - lh)/2, lw, lh); }
     const b = bbox(poly()), bm = bom(), F = (wgt, px) => `${wgt} ${Math.round(px*sc)}px Manrope, Arial, sans-serif`;
-    x.textAlign = 'right'; x.textBaseline = 'middle'; x.fillStyle = '#d3d813'; x.font = F(800, 26); x.fillText('Mi diseño de piso', W - 24*sc, head*.4);
+    x.textAlign = 'right'; x.textBaseline = 'middle'; x.fillStyle = '#d3ff00'; x.font = F(800, 26); x.fillText('Mi diseño de piso', W - 24*sc, head*.4);
     x.fillStyle = '#c8d4cb'; x.font = F(600, 16); x.fillText(new Date().toLocaleDateString('es-PR', {day:'numeric', month:'long', year:'numeric'}), W - 24*sc, head*.72);
     x.textAlign = 'left'; const y0 = head + Hs + foot*.36, y1 = head + Hs + foot*.72;
     const cols = [['Largo × ancho', `${fmt(b.h)} × ${fmt(b.w)}`], ['Superficie', fmtArea(bm.area)], ['Losa', modelOf(S.model).name], ['Losas', `${bm.totalTiles}`], ['Rampas', `${bm.rampPieces} pzs`], ...(bm.cornerPieces ? [['Esquineros', `${bm.cornerPieces} pzs`]] : [])];
