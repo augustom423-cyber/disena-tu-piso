@@ -2014,9 +2014,9 @@ addEventListener('keydown', ev => {
 new ResizeObserver(() => { if (app.hidden) return; if (!cv.hidden) draw2D(); if (!$('#v-measure').hidden && !mDrag) renderMeasure(); if (!cv3.hidden) resize3D(); }).observe(stage);
 function enterApp(step){ welcome.hidden = true; app.hidden = false; UI.maxStep = Math.max(UI.maxStep, step); go(step); }
 function updateWelcome(){ const cur = store.get('gte38_current', null); $('#btnContinue').hidden = !cur; }
-// Dentro de otra página (Wix) en un celular, el recuadro es muy pequeño para diseñar:
-// "Comenzar" y "Continuar" abren el diseñador en una pestaña nueva, a pantalla completa.
-const embedSmall = () => inFrame && !inClaude() && (innerWidth <= 860 || matchMedia('(pointer:coarse)').matches);
+// Dentro de otra página (Wix), en celular y en computadora: "Comenzar" y "Continuar" abren el diseñador
+// en una pestaña nueva, a pantalla completa, para tener todo el espacio para diseñar.
+const embedSmall = () => inFrame && !inClaude();
 const baseURL = () => location.href.split('#')[0].split('?')[0];
 function openFull(urlP){ const w = window.open('', '_blank'); Promise.resolve(urlP).then(u => { if (w) w.location = u; else location.href = u; }); }
 $('#btnStart').addEventListener('click', ev => { if (!embedSmall()) return; ev.stopImmediatePropagation(); openFull(baseURL() + '?empezar=1'); }, true);
