@@ -871,8 +871,8 @@ function startHero3D(){
       dummy.position.set(-FW/2 + T/2 + i*T, .0175, -FL/2 + T/2 + j*T); dummy.updateMatrix(); tiles.setMatrixAt(k, dummy.matrix); tiles.setColorAt(k, cc); }
     // el auto deportivo eléctrico estacionado
     const d = objDef('gtelec'), car = new THREE.Group(); buildGT(car, d, d.w*.01, d.l*.01, d.h*.01); car.position.set(1.2, .035, .55); car.rotation.y = 0; g.add(car);
-    // el modelo 3D real reemplaza al dibujado cuando termina de bajar (después de que la portada ya se ve)
-    setTimeout(() => { const m = carModel(d), swap = () => { if (!m.scene) return; car.clear(); car.add(instCar(d, d.color, carEnv(renderer))); }; m.scene ? swap() : m.cbs.push(swap); }, 700);
+    // el superdeportivo 3D real reemplaza al dibujado cuando termina de bajar (después de que la portada ya se ve)
+    setTimeout(() => { const sd = objDef('superdep'), m = carModel(sd), swap = () => { if (!m.scene) return; car.clear(); car.add(instCar(sd, sd.color, carEnv(renderer))); }; m.scene ? swap() : m.cbs.push(swap); }, 700);
     host.innerHTML = ''; host.append(c);
     let t0 = performance.now(), nextSwap = t0 + 2600, raf = 0, angle = 0, drag = null;
     const resize = () => { const w = host.clientWidth || 600, h = Math.round(w/1.25); renderer.setSize(w, h, false); cam.aspect = w/h; cam.updateProjectionMatrix(); };
