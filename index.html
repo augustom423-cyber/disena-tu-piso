@@ -557,7 +557,8 @@ const CONFIG = {
   ],
   objects: {
     autos: [
-      {id:'sedan', name:'Sedán', kind:'car', w:185, l:475, h:145, color:'#c7cbd0'},
+      // hide: ya no sale en el catálogo, pero se conserva para abrir diseños guardados que lo tengan
+      {id:'sedan', hide:true, name:'Sedán', kind:'car', w:185, l:475, h:145, color:'#c7cbd0'},
       // Autos con modelo 3D real (glb: archivo en autos/, paint: material de la pintura que cambia de color, yaw: giro para que el frente mire a +z).
       // Mientras el modelo baja (o si no carga) se ve el auto dibujado de siempre.
       {id:'deportivo', name:'Deportivo japonés', kind:'car', w:179, l:460, h:136, color:'#1959cc', glb:'deportivo-jp', paint:/^Car_Paint/},
@@ -565,12 +566,12 @@ const CONFIG = {
       {id:'suv', name:'SUV de lujo', kind:'car', w:201, l:512, h:164, color:'#eb651b', glb:'suv-lujo', paint:/Paint_Material1$/},
       {id:'jeep', name:'Todoterreno', kind:'car', w:198, l:487, h:197, color:'#222629', glb:'todoterreno', paint:/^Material\.001$/},
       {id:'pickup', name:'Pickup', kind:'car', w:190, l:539, h:180, color:'#f7f8f8', glb:'pickup', paint:/^Mat_rancher\.\.012$/, yaw:Math.PI},
-      {id:'moto', name:'Motora', kind:'moto', w:80, l:215, h:115, color:'#222629'},
-      {id:'fourtrack', name:'Four track', kind:'atv', w:120, l:195, h:115, color:'#9ed120'},
+      {id:'moto', hide:true, name:'Motora', kind:'moto', w:80, l:215, h:115, color:'#222629'},
+      {id:'fourtrack', hide:true, name:'Four track', kind:'atv', w:120, l:195, h:115, color:'#9ed120'},
       {id:'gtelec', name:'Eléctrico deportivo', kind:'gt', w:196, l:499, h:141, color:'#8b9095', glb:'electrico', paint:/^BodyMain/},
       {id:'superdep', name:'Superdeportivo', kind:'car', w:194, l:443, h:124, color:'#c8202c', glb:'superdeportivo', paint:/^body color$/, yaw:Math.PI/2},
-      {id:'atvdep', name:'Four track deportivo', kind:'atv', w:117, l:185, h:115, color:'#1d4ed8'},
-      {id:'bici', name:'Bicicleta', kind:'moto', w:60, l:175, h:100, color:'#1959cc'},
+      {id:'atvdep', hide:true, name:'Four track deportivo', kind:'atv', w:117, l:185, h:115, color:'#1d4ed8'},
+      {id:'bici', hide:true, name:'Bicicleta', kind:'moto', w:60, l:175, h:100, color:'#1959cc'},
     ],
     muebles: [
       {id:'gbajo', name:'Gabinete bajo', kind:'cab', w:91, l:61, h:91, color:'#222629'},
@@ -1087,7 +1088,7 @@ function renderInspectorBody(){
     const t = add(h(`<div class="tabs" role="tablist"></div>`));
     [['autos','Autos','car'],['muebles','Muebles','cab'],['otros','Otros','dots']].forEach(([k, l, ic]) => { const b = h(`<button role="tab" aria-selected="${UI.objTab===k}">${ico(ic)}${l}</button>`); b.onclick = () => { UI.objTab = k; renderInspector(); }; t.append(b); });
     const c = add(h(`<div class="catalog"></div>`));
-    CONFIG.objects[UI.objTab].forEach(d => { const b = h(`<button class="cat">${objectIcon(d)}<span>${d.name}</span></button>`); b.onclick = () => addObject(d); c.append(b); });
+    CONFIG.objects[UI.objTab].filter(d => !d.hide).forEach(d => { const b = h(`<button class="cat">${objectIcon(d)}<span>${d.name}</span></button>`); b.onclick = () => addObject(d); c.append(b); });
     if (UI.objTab === 'autos') add(h(`<details class="credits"><summary>Créditos de los modelos 3D</summary><p>Modelos de <a href="https://sketchfab.com" target="_blank" rel="noopener">Sketchfab</a> con licencia <a href="https://creativecommons.org/licenses/by/4.0/deed.es" target="_blank" rel="noopener">CC BY 4.0</a>, modificados (sin placas ni logos, más livianos y con color a elección):</p><ul>${CAR_CREDITS.map(([what, who, url]) => `<li>${what}: <a href="${url}" target="_blank" rel="noopener">${who}</a></li>`).join('')}</ul></details>`));
     if (S.objects.length){ const l = add(h(`<div class="group"><h3>En tu garaje</h3><div class="list" role="group" aria-label="Objetos en tu garaje"></div></div>`));
       S.objects.forEach(o => { const d = objDef(o.type), on = UI.sel?.id === o.id; const b = h(`<button class="li" aria-pressed="${on}"><span>${d.name}</span><span class="state">${on ? 'Seleccionado' : 'Seleccionar'}</span></button>`);
