@@ -698,7 +698,16 @@ const UI = {zoom:1, pan:{x:0, y:0}, rot:0, step:0, view:'2d', tool:'brush', slot
 let hist = [], fut = [];
 const snap = () => JSON.stringify(S);
 let lastSnap = snap();
-function commit(){ const now = snap(); if (now === lastSnap) return; hist.push(lastSnap); if (hist.length > 80) hist.shift(); fut = []; lastSnap = now; autosave(); updateUndo(); }
+// Pads: el área de losas (sin contar rampas) se ajusta a losas completas, sin cortes. Solo en formas de lados rectos (ángulos de 90°).
+function padSnap(){
+  if (S.mode !== 'open') return false; const P = poly(); if (!P.every((p, i) => { const q = P[(i + 1) % P.length]; return Math.abs(p[0] - q[0]) < .5 || Math.abs(p[1] - q[1]) < .5; })) return false;
+  const Q = tilePoly(); if (Q.length !== P.length) return false;
+  const x0 = Math.min(...Q.map(q => q[0])), y0 = Math.min(...Q.map(q => q[1])), sn = (v, o) => o + Math.max(1, Math.round((v - o)/TILE))*TILE*(Math.abs(v - o) < .5 ? 0 : 1);
+  const P1 = P.map((p, i) => [+(sn(Q[i][0], x0) + p[0] - Q[i][0]).toFixed(3), +(sn(Q[i][1], y0) + p[1] - Q[i][1]).toFixed(3)]);
+  if (P1.every((p, i) => Math.abs(p[0] - P[i][0]) < .01 && Math.abs(p[1] - P[i][1]) < .01)) return false;
+  if (Math.max(...P1.map(p => p[0])) - Math.min(...P1.map(p => p[0])) > MAXCM + 1 || Math.max(...P1.map(p => p[1])) - Math.min(...P1.map(p => p[1])) > MAXCM + 1) return false;
+  S.pts = P1; tileCache.key = ''; return true; }
+function commit(){ padSnap(); const now = snap(); if (now === lastSnap) return; hist.push(lastSnap); if (hist.length > 80) hist.shift(); fut = []; lastSnap = now; autosave(); updateUndo(); }
 function undo(){ if (!hist.length) return; fut.push(lastSnap); lastSnap = hist.pop(); S = JSON.parse(lastSnap); tileCache.key = ''; UI.sel = null; autosave(); renderAll(); }
 function redo(){ if (!fut.length) return; hist.push(lastSnap); lastSnap = fut.pop(); S = JSON.parse(lastSnap); tileCache.key = ''; UI.sel = null; autosave(); renderAll(); }
 function updateUndo(){ $('#btnUndo').disabled = !hist.length; $('#btnRedo').disabled = !fut.length; }
@@ -965,6 +974,7 @@ function renderInspectorBody(){
   }
   if (id === 'measure'){
     add(h(`<h2>Medidas</h2>`)); add(h(`<p class="help">Arrastra los círculos para mover una esquina y los cuadros para mover una pared completa. Máximo ${CONFIG.maxFt} × ${CONFIG.maxFt} pies.</p>`));
+    if (S.mode === 'open') add(h(`<div class="notice">En los pads se usan solo losas completas: las medidas se ajustan solas al múltiplo de losa más cercano (${CONFIG.tileIn}″ cada losa). Las rampas se suman por fuera.</div>`));
     const u = add(h(`<div class="group"><h3>Unidades</h3><div class="seg light" role="group" aria-label="Unidades"><button data-u="ft" aria-pressed="${S.units==='ft'}">Pies</button><button data-u="m" aria-pressed="${S.units==='m'}">Metros</button></div></div>`));
     u.querySelectorAll('button').forEach(b => b.onclick = () => { S.units = b.dataset.u; commit(); renderAll(); });
     const g = add(h(`<div class="group"><h3>Tamaño total</h3><div class="fields"></div><p class="swlbl" style="margin:0">Largo: de la entrada al fondo · Ancho: de lado a lado</p></div>`));
