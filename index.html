@@ -1204,7 +1204,8 @@ function segCross(a, b, c, d){ const cr = (p, q, r2) => (q[0]-p[0])*(r2[1]-p[1])
   const on = (p, q, r2) => Math.abs(cr(p,q,r2)) < 1e-6 && r2[0] >= Math.min(p[0],q[0]) - 1e-6 && r2[0] <= Math.max(p[0],q[0]) + 1e-6 && r2[1] >= Math.min(p[1],q[1]) - 1e-6 && r2[1] <= Math.max(p[1],q[1]) + 1e-6;
   return on(a,b,c) || on(a,b,d) || on(c,d,a) || on(c,d,b); }
 function validPoly(P, ref){ const n = P.length, b = bbox(P);
-  if (b.w > MAXCM + .5 || b.h > MAXCM + .5 || b.w < 120 || b.h < 120) return false;
+  const rb = bbox(ref), small = (v, r) => v < 120 && v < r - .5, big = (v, r) => v > MAXCM + .5 && v > r + .5;   // mínimo 4′ y máximo por lado: si ya estaba fuera, solo no puede empeorar
+  if (big(b.w, rb.w) || big(b.h, rb.h) || small(b.w, rb.w) || small(b.h, rb.h)) return false;
   for (let i = 0; i < n; i++){ const a = P[i], c = P[(i + 1) % n], ra = ref[i], rc = ref[(i + 1) % n];
     const len = Math.hypot(c[0]-a[0], c[1]-a[1]); if (len < 30 && len < Math.hypot(rc[0]-ra[0], rc[1]-ra[1]) - .5) return false;   // una pared no puede quedar de menos de 1′ (si ya era más corta, solo no puede encogerse más)
     if (S.shape !== 'free' && (Math.sign(Math.round(c[0]-a[0])) !== Math.sign(Math.round(rc[0]-ra[0])) || Math.sign(Math.round(c[1]-a[1])) !== Math.sign(Math.round(rc[1]-ra[1])))) return false; }
