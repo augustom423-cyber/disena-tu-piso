@@ -213,6 +213,7 @@ aside.insp{grid-row:2;grid-column:3;background:var(--panel);border-left:1px soli
 .cat{border-radius:var(--r);background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line);aspect-ratio:1/1.05;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:8px 6px;font-size:11.5px;font-weight:700;line-height:1.2;text-align:center;position:relative;transition:box-shadow .15s,transform .15s var(--ease)}
 .cat:hover{box-shadow:inset 0 0 0 2px var(--ink);transform:translateY(-1px)}
 .cat svg,.cat img{width:74%;height:52%;object-fit:contain}
+.credits{margin:12px 0 4px;font-size:12px;color:var(--ink-2,#5b665f)}.credits summary{cursor:pointer;font-weight:600}.credits ul{margin:6px 0 0;padding-left:18px}.credits a{color:inherit}
 .cat i{position:absolute;top:6px;right:7px;font-style:normal;font-family:var(--font-mono);font-size:10.5px;color:var(--ink-2)}
 .swatches{display:flex;flex-wrap:wrap;gap:8px}
 .sw{width:44px;height:44px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14);position:relative;transition:transform .15s var(--ease)}
@@ -557,13 +558,16 @@ const CONFIG = {
   objects: {
     autos: [
       {id:'sedan', name:'Sedán', kind:'car', w:185, l:475, h:145, color:'#c7cbd0'},
-      {id:'deportivo', name:'Deportivo', kind:'car', w:190, l:440, h:125, color:'#d82c36'},
-      {id:'pickup', name:'Pickup', kind:'car', w:205, l:580, h:190, color:'#2c3b4c'},
-      {id:'suv', name:'SUV', kind:'car', w:195, l:490, h:175, color:'#eae9e4'},
-      {id:'jeep', name:'Jeep', kind:'car', w:188, l:425, h:180, color:'#f1d600'},
+      // Autos con modelo 3D real (glb: archivo en autos/, paint: material de la pintura que cambia de color, yaw: giro para que el frente mire a +z).
+      // Mientras el modelo baja (o si no carga) se ve el auto dibujado de siempre.
+      {id:'deportivo', name:'Deportivo japonés', kind:'car', w:179, l:460, h:136, color:'#1959cc', glb:'deportivo-jp', paint:/^Car_Paint/},
+      {id:'clasico', name:'Clásico deportivo', kind:'car', w:178, l:429, h:129, color:'#222629', glb:'clasico', paint:/^paint$/},
+      {id:'suv', name:'SUV de lujo', kind:'car', w:201, l:512, h:164, color:'#eb651b', glb:'suv-lujo', paint:/Paint_Material1$/},
+      {id:'jeep', name:'Todoterreno', kind:'car', w:198, l:487, h:197, color:'#222629', glb:'todoterreno', paint:/^Material\.001$/},
+      {id:'pickup', name:'Pickup', kind:'car', w:190, l:539, h:180, color:'#f7f8f8', glb:'pickup', paint:/^Mat_rancher\.\.012$/, yaw:Math.PI},
       {id:'moto', name:'Motora', kind:'moto', w:80, l:215, h:115, color:'#222629'},
       {id:'fourtrack', name:'Four track', kind:'atv', w:120, l:195, h:115, color:'#9ed120'},
-      {id:'gtelec', name:'Eléctrico deportivo', kind:'gt', w:196, l:499, h:141, color:'#8b9095'},
+      {id:'gtelec', name:'Eléctrico deportivo', kind:'gt', w:196, l:499, h:141, color:'#8b9095', glb:'electrico', paint:/^BodyMain/},
       {id:'atvdep', name:'Four track deportivo', kind:'atv', w:117, l:185, h:115, color:'#1d4ed8'},
       {id:'bici', name:'Bicicleta', kind:'moto', w:60, l:175, h:100, color:'#1959cc'},
     ],
@@ -599,6 +603,7 @@ const wallCol = id => CONFIG.wallColors.find(c => c.id === id) || CONFIG.wallCol
 const modelOf = id => CONFIG.models.find(m => m.id === id) || CONFIG.models[0];
 const allObjects = () => [...CONFIG.objects.autos, ...CONFIG.objects.muebles, ...CONFIG.objects.otros];
 const objDef = id => allObjects().find(o => o.id === id);
+const objLook = o => { const d = objDef(o.type); return d && o.color ? {...d, color:o.color} : d; };   // el color que el cliente eligió para ese auto
 const openDef = id => [...CONFIG.doors, ...CONFIG.windows].find(d => d.id === id);
 const nid = () => Math.random().toString(36).slice(2, 9);
 function shade(hex, f){ const n = parseInt(hex.slice(1),16); let r=n>>16,g=n>>8&255,b=n&255; const t=f<0?0:255,p=Math.abs(f);
@@ -865,6 +870,8 @@ function startHero3D(){
       dummy.position.set(-FW/2 + T/2 + i*T, .0175, -FL/2 + T/2 + j*T); dummy.updateMatrix(); tiles.setMatrixAt(k, dummy.matrix); tiles.setColorAt(k, cc); }
     // el auto deportivo eléctrico estacionado
     const d = objDef('gtelec'), car = new THREE.Group(); buildGT(car, d, d.w*.01, d.l*.01, d.h*.01); car.position.set(1.2, .035, .55); car.rotation.y = 0; g.add(car);
+    // el modelo 3D real reemplaza al dibujado cuando termina de bajar (después de que la portada ya se ve)
+    setTimeout(() => { const m = carModel(d), swap = () => { if (!m.scene) return; car.clear(); car.add(instCar(d, d.color, carEnv(renderer))); }; m.scene ? swap() : m.cbs.push(swap); }, 700);
     host.innerHTML = ''; host.append(c);
     let t0 = performance.now(), nextSwap = t0 + 2600, raf = 0, angle = 0, drag = null;
     const resize = () => { const w = host.clientWidth || 600, h = Math.round(w/1.25); renderer.setSize(w, h, false); cam.aspect = w/h; cam.updateProjectionMatrix(); };
@@ -1078,6 +1085,7 @@ function renderInspectorBody(){
     [['autos','Autos','car'],['muebles','Muebles','cab'],['otros','Otros','dots']].forEach(([k, l, ic]) => { const b = h(`<button role="tab" aria-selected="${UI.objTab===k}">${ico(ic)}${l}</button>`); b.onclick = () => { UI.objTab = k; renderInspector(); }; t.append(b); });
     const c = add(h(`<div class="catalog"></div>`));
     CONFIG.objects[UI.objTab].forEach(d => { const b = h(`<button class="cat">${objectIcon(d)}<span>${d.name}</span></button>`); b.onclick = () => addObject(d); c.append(b); });
+    if (UI.objTab === 'autos') add(h(`<details class="credits"><summary>Créditos de los modelos 3D</summary><p>Modelos de <a href="https://sketchfab.com" target="_blank" rel="noopener">Sketchfab</a> con licencia <a href="https://creativecommons.org/licenses/by/4.0/deed.es" target="_blank" rel="noopener">CC BY 4.0</a>, modificados (sin placas ni logos, más livianos y con color a elección):</p><ul>${CAR_CREDITS.map(([what, who, url]) => `<li>${what}: <a href="${url}" target="_blank" rel="noopener">${who}</a></li>`).join('')}</ul></details>`));
     if (S.objects.length){ const l = add(h(`<div class="group"><h3>En tu garaje</h3><div class="list" role="group" aria-label="Objetos en tu garaje"></div></div>`));
       S.objects.forEach(o => { const d = objDef(o.type), on = UI.sel?.id === o.id; const b = h(`<button class="li" aria-pressed="${on}"><span>${d.name}</span><span class="state">${on ? 'Seleccionado' : 'Seleccionar'}</span></button>`);
         b.onclick = () => { UI.sel = on ? null : {kind:'obj', id:o.id}; renderInspector(); renderOverlay(); refresh(); if (!on) $('#inspBody').querySelector('.omove button')?.focus(); };
@@ -1086,8 +1094,9 @@ function renderInspectorBody(){
         const row = h(`<div class="orow"></div>`); row.append(b, rm); l.querySelector('.list').append(row);
         if (on){ const mv = h(`<div class="omove" role="group" aria-label="${d.name} seleccionado"><div class="actions">
             <button type="button" class="abtn" data-a="rot">${ico('rotate')}Girar</button><button type="button" class="abtn" data-a="dup">${ico('copy')}Duplicar</button>
-            <button type="button" class="abtn" data-a="del" style="grid-column:1/-1">${ico('trash')}Quitar ${d.name.toLowerCase()}</button></div></div>`);
-          mv.onclick = ev => { const a = ev.target.closest('button')?.dataset.a; if (!a) return;
+            <button type="button" class="abtn" data-a="del" style="grid-column:1/-1">${ico('trash')}Quitar ${d.name.toLowerCase()}</button></div>${d.glb ? `<p class="swlbl">Color del auto</p><div class="swatches">${CAR_COLORS.map(([n, hx]) => `<button type="button" class="sw" data-c="${hx}" style="background:${hx}" aria-label="${n}" title="${n}" aria-pressed="${(o.color || d.color) === hx}"></button>`).join('')}</div>` : ''}</div>`);
+          mv.onclick = ev => { const cb = ev.target.closest('[data-c]'); if (cb){ o.color = cb.dataset.c; commit(); renderInspector(); renderOverlay(); refresh(); say(`Color: ${cb.title}`); return; }
+            const a = ev.target.closest('button')?.dataset.a; if (!a) return;
             if (a === 'del'){ removeObject(o.id); return; }
             if (a === 'rot') o.rot = (o.rot + 90) % 360;
             if (a === 'dup'){ const n = {...o, id:nid(), x:o.x + 46, y:o.y + 46}; S.objects.push(n); UI.sel = {kind:'obj', id:n.id}; }
@@ -1433,7 +1442,7 @@ function drawOpening(c, T, P, o){
 }
 function rrect(c, x, y, w, hh, r){ c.beginPath(); c.moveTo(x+r, y); c.arcTo(x+w, y, x+w, y+hh, r); c.arcTo(x+w, y+hh, x, y+hh, r); c.arcTo(x, y+hh, x, y, r); c.arcTo(x, y, x+w, y, r); c.closePath(); }
 function drawObject(c, T, o){
-  const d = objDef(o.type); if (!d) return; const [X, Y] = W2S(o.x, o.y, T), s = T.s, w = d.w*s, l = d.l*s, sel = UI.sel?.kind === 'obj' && UI.sel.id === o.id;
+  const d = objLook(o); if (!d) return; const [X, Y] = W2S(o.x, o.y, T), s = T.s, w = d.w*s, l = d.l*s, sel = UI.sel?.kind === 'obj' && UI.sel.id === o.id;
   c.save(); c.translate(X, Y); c.rotate(o.rot*Math.PI/180); c.shadowColor = T.noShadow ? 'transparent' : 'rgba(0,0,0,.35)'; c.shadowBlur = 12*T.dpr; c.shadowOffsetY = 4*T.dpr;
   if (d.kind === 'car' || d.kind === 'gt'){
     c.fillStyle = '#111'; for (const [sx, sy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){ rrect(c, sx*w/2 - (sx > 0 ? 6*s : -6*s) - 7*s, sy*l*.3 - 16*s, 14*s, 32*s, 3*s); c.fill(); }
@@ -1466,6 +1475,7 @@ function openingIcon(d){
 }
 const iconCache = {};
 function objectIcon(d){
+  if (d.glb) return `<img alt="" src="${AUTOS_DIR}fotos/${d.glb}.webp" onerror="this.replaceWith(Object.assign(document.createElement('span'),{innerHTML:objectIcon({...objDef('${d.id}'), glb:null})}).firstChild)">`;
   if (!iconCache[d.id]){ const c = document.createElement('canvas'); c.width = c.height = 120; const x = c.getContext('2d'), rot = d.l > d.w*1.4 ? 90 : 0, sc = 100/Math.max(d.w, d.l);
     x.translate(60, 60); x.scale(sc, sc); drawObject(x, {s:1, ox:0, oy:0, dpr:1/sc, noShadow:true}, {id:'_', type:d.id, x:0, y:0, rot}); iconCache[d.id] = c.toDataURL(); }
   return `<img alt="" src="${iconCache[d.id]}">`;
@@ -1599,6 +1609,7 @@ function addObject(d){
   if (['car','moto','atv','gt'].includes(d.kind)){ const n = S.objects.filter(o => ['car','moto','atv','gt'].includes(objDef(o.type).kind)).length; x = b.x0 + b.w*(n % 2 ? .72 : .3); }
   else { const n = S.objects.filter(o => objDef(o.type).kind === 'cab').length; y = d.l/2 + 6; x = b.x0 + d.w/2 + 10 + (n*(d.w + 10)) % Math.max(b.w - d.w, 1); }
   [x, y] = placeInside(P, d, x, y);
+  if (d.glb) carModel(d);   // empieza a bajar el modelo 3D
   const o = {id:nid(), type:d.id, x:Math.round(x), y:Math.round(y), rot:0}; S.objects.push(o); UI.sel = {kind:'obj', id:o.id};
   commit(); renderInspector(); renderOverlay(); refresh();
 }
@@ -1926,9 +1937,61 @@ function hideBackEdges(r){ const cp = r.camera.position; r.group.children.forEac
 function stop3D(){ cancelAnimationFrame(raf); raf = 0; }
 function resize3D(){ if (!R3) return; const rc = stage.getBoundingClientRect(); R3.renderer.setSize(rc.width, rc.height, false); R3.camera.aspect = rc.width/Math.max(rc.height, 1); R3.camera.updateProjectionMatrix(); }
 const mat = (c, o={}) => new THREE.MeshStandardMaterial(Object.assign({color:new THREE.Color(c), roughness:.85, metalness:0}, o));
+// ---- Autos 3D (.glb) ----
+// Los archivos viven al lado de la página (autos/*.glb) y bajan solo cuando hacen falta. Usan compresión Draco.
+const AUTOS_DIR = 'autos/', AUTOS_EXT = '.glb';
+const GLTF_JS = ['https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js', 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js'];
+const DRACO_DIR = 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/gltf/';
+const CAR_COLORS = [['Blanco','#f7f8f8'], ['Plata','#c3c8cc'], ['Gris','#6b7277'], ['Negro','#222629'], ['Rojo','#c8202c'], ['Azul','#1959cc'], ['Azul claro','#5db3e6'], ['Verde','#3f8f3a'], ['Amarillo','#f1c400'], ['Naranja','#eb651b']];
+const CAR_CREDITS = [   // CC BY 4.0: autor y enlace al modelo original
+  ['Eléctrico deportivo', 'gbarzu', 'https://sketchfab.com/3d-models/audi-e-tron-gt-made-with-blender-a48a8c4ac4474c47b8ddf5bba754db40'],
+  ['SUV de lujo', 'Ddiaz Design', 'https://sketchfab.com/3d-models/2025-lamborghini-urus-se-cc113385b7e34481af5e50a2fb8b6b2e'],
+  ['Todoterreno', 'Lexyc16', 'https://sketchfab.com/3d-models/mercedes-benz-g-class-w263-1a2a52b16cad4e618af347461817895c'],
+  ['Deportivo japonés', 'Pooya_dh', 'https://sketchfab.com/3d-models/nissan-gtr-r34-skyline-gt-r-skyline-5eed440cfd094c5a8fdc9929eb43ab02'],
+  ['Clásico deportivo', 'Lionsharp Studios', 'https://sketchfab.com/3d-models/free-1975-porsche-911-930-turbo-8568d9d14a994b9cae59499f0dbed21e'],
+  ['Pickup', 'David_Holiday', 'https://sketchfab.com/3d-models/2019-toyota-tacoma-8bb91f037ec64151ba72279c50ce5c20'],
+];
+const loadJS = u => new Promise((ok, ko) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = ko; document.head.append(s); });
+let gltfL = null;
+const gltfLoader = () => gltfL || (gltfL = (async () => { for (const [k, u] of [['GLTFLoader', GLTF_JS[0]], ['DRACOLoader', GLTF_JS[1]]]) if (!THREE[k]) await loadJS(u);
+  const L = new THREE.GLTFLoader(), D = new THREE.DRACOLoader(); D.setDecoderPath(DRACO_DIR); L.setDRACOLoader(D); return L; })());
+const MODELS = new Map();
+// Baja el modelo una sola vez; al llegar, lo deja de frente a +z, a su largo real, centrado y apoyado en el piso, y redibuja el 3D
+function carModel(d){
+  let m = MODELS.get(d.glb); if (m) return m;
+  m = {scene:null, failed:false, cbs:[]}; MODELS.set(d.glb, m);
+  m.p = gltfLoader().then(L => new Promise((ok, ko) => L.load(AUTOS_DIR + d.glb + AUTOS_EXT, ok, undefined, ko))).then(gl => {
+    const root = gl.scene; root.rotation.y = d.yaw || 0; root.updateMatrixWorld(true);
+    const bb = new THREE.Box3(), v = new THREE.Vector3();
+    root.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i += 3) bb.expandByPoint(v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)); });
+    const sz = bb.getSize(new THREE.Vector3()), k = (d.l/100)/sz.z, c = bb.getCenter(new THREE.Vector3());
+    const wrap = new THREE.Group(); root.position.set(-c.x*k, -bb.min.y*k, -c.z*k); root.scale.setScalar(k); root.rotation.y = d.yaw || 0; wrap.add(root);
+    root.traverse(o => { if (o.isMesh){ o.userData.shared = true; if (d.paint && d.paint.test(o.material?.name || '')) o.userData.paint = true; } });
+    m.scene = wrap; if (R3 && !cv3.hidden) build3D(); m.cbs.forEach(f => f()); return wrap;
+  }).catch(e => { m.failed = true; console.warn('Auto 3D no disponible:', d.glb, e); });
+  return m;
+}
+// Una copia del modelo con su color; los materiales se copian (la forma y las texturas se comparten)
+function instCar(d, color, env){
+  const g = MODELS.get(d.glb).scene.clone(true), paint = new THREE.Color(color).convertSRGBToLinear(), cache = new Map();
+  g.traverse(o => { if (!o.isMesh) return; const src = o.material; let mm = cache.get(src);
+    if (!mm){ mm = src.clone(); if (env){ mm.envMap = env; mm.envMapIntensity = .9; } if (o.userData.paint){ mm.color.copy(paint); mm.map = null; } cache.set(src, mm); }
+    o.material = mm; });
+  return g;
+}
+// Reflejos para la pintura: un cielo de estudio dibujado en un canvas (uno por cada visor 3D)
+const ENV = new WeakMap();
+function carEnv(renderer){
+  if (ENV.has(renderer)) return ENV.get(renderer);
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#f4f7fb'); g.addColorStop(.45, '#c9d2da'); g.addColorStop(.52, '#5b6168'); g.addColorStop(1, '#1b1e22'); x.fillStyle = g; x.fillRect(0, 0, 512, 256);
+  x.fillStyle = 'rgba(255,255,255,.95)'; for (const [px, w] of [[60, 70], [250, 110], [420, 50]]) x.fillRect(px, 30, w, 26);
+  const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.encoding = THREE.sRGBEncoding;
+  const pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(t).texture; pm.dispose(); t.dispose(); ENV.set(renderer, env); return env;
+}
 function build3D(){
   const r = R3; if (!r) return; const g = r.group, M = .01;
-  while (g.children.length){ const c = g.children.pop(); c.traverse(o => { o.geometry?.dispose(); if (o.material){ o.material.map?.dispose(); o.material.dispose(); } }); }
+  while (g.children.length){ const c = g.children.pop(); c.traverse(o => { if (o.userData.shared){ o.material?.dispose(); return; } o.geometry?.dispose(); if (o.material){ o.material.map?.dispose(); o.material.dispose(); } }); }
   const P = poly(), b = bbox(P), garage = S.mode === 'garage';
   // Piso nítido a cualquier distancia: un mapa de color de 1 píxel por losa (sin suavizar)
   // y la textura de la losa repetida en alta resolución dentro de cada losa.
@@ -1960,8 +2023,9 @@ function build3D(){
       const pl = new THREE.Mesh(new THREE.PlaneGeometry(d.w*M, hh), m); pl.position.set((cx - e.nx*.6)*M, y0 + hh/2, (cy - e.ny*.6)*M); pl.rotation.y = Math.atan2(-e.nx, -e.ny); g.add(pl);
       const sel = UI.sel?.id === o.id, fr = new THREE.Mesh(new THREE.PlaneGeometry(d.w*M + (sel ? .14 : .08), hh + (sel ? .1 : .06)), mat(sel ? ACCENT : '#38423c')); fr.position.copy(pl.position).add(new THREE.Vector3(e.nx*.003, 0, e.ny*.003)); fr.rotation.y = pl.rotation.y; g.add(fr);
       const wi = new THREE.Vector3(-e.nx, 0, -e.ny); pl.userData = {oid:o.id, fr, wallIn:wi}; fr.userData = {oid:o.id, pl, wallIn:wi}; }); }
-  S.objects.forEach(o => { const d = objDef(o.type), grp = new THREE.Group(), w = d.w*M, l = d.l*M, hh = d.h*M;
-    if (d.kind === 'car'){ const wr = Math.min(.34, hh*.22), clear = wr*.75, bh = (hh - clear)*.48, ch = hh - clear - bh, cl = d.id === 'pickup' ? l*.3 : l*.46, cz = -l*.04;
+  S.objects.forEach(o => { const d = objLook(o), grp = new THREE.Group(), w = d.w*M, l = d.l*M, hh = d.h*M, cm = d.glb ? carModel(d) : null;
+    if (cm?.scene) grp.add(instCar(d, d.color, carEnv(r.renderer)));
+    else if (d.kind === 'car'){ const wr = Math.min(.34, hh*.22), clear = wr*.75, bh = (hh - clear)*.48, ch = hh - clear - bh, cl = d.id === 'pickup' ? l*.3 : l*.46, cz = -l*.04;
       const paint = mat(d.color, {roughness:.35, metalness:.3}), glass = mat('#27303a', {roughness:.1, metalness:.5});
       const body = new THREE.Mesh(new THREE.BoxGeometry(w*.96, bh, l), paint); body.position.y = clear + bh/2; grp.add(body);
       const cab = new THREE.Mesh(new THREE.BoxGeometry(w*.8, ch, cl), paint); cab.position.set(0, clear + bh + ch/2, cz); grp.add(cab);
