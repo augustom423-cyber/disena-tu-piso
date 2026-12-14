@@ -1946,7 +1946,7 @@ const mat = (c, o={}) => new THREE.MeshStandardMaterial(Object.assign({color:new
 // Los archivos viven al lado de la página (autos/*.glb) y bajan solo cuando hacen falta. Usan compresión Draco.
 const AUTOS_DIR = 'autos/', AUTOS_EXT = '.glb';
 const GLTF_JS = ['https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js', 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js'];
-const DRACO_DIR = 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/gltf/';
+const DRACO_DIR = AUTOS_DIR + 'draco/';   // el decodificador va junto a la página (la vista publicada no deja bajarlo de otro sitio)
 const CAR_COLORS = [['Blanco','#f7f8f8'], ['Plata','#c3c8cc'], ['Gris','#6b7277'], ['Negro','#222629'], ['Rojo','#c8202c'], ['Azul','#1959cc'], ['Azul claro','#5db3e6'], ['Verde','#3f8f3a'], ['Amarillo','#f1c400'], ['Naranja','#eb651b']];
 const CAR_CREDITS = [   // CC BY 4.0: autor y enlace al modelo original
   ['Eléctrico deportivo', 'gbarzu', 'https://sketchfab.com/3d-models/audi-e-tron-gt-made-with-blender-a48a8c4ac4474c47b8ddf5bba754db40'],
