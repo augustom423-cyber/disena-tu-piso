@@ -1445,7 +1445,11 @@ function rrect(c, x, y, w, hh, r){ c.beginPath(); c.moveTo(x+r, y); c.arcTo(x+w,
 function drawObject(c, T, o){
   const d = objLook(o); if (!d) return; const [X, Y] = W2S(o.x, o.y, T), s = T.s, w = d.w*s, l = d.l*s, sel = UI.sel?.kind === 'obj' && UI.sel.id === o.id;
   c.save(); c.translate(X, Y); c.rotate(o.rot*Math.PI/180); c.shadowColor = T.noShadow ? 'transparent' : 'rgba(0,0,0,.35)'; c.shadowBlur = 12*T.dpr; c.shadowOffsetY = 4*T.dpr;
-  if (d.kind === 'car' || d.kind === 'gt'){
+  const top = d.glb ? carTop(d, d.color) : null;
+  if (top){   // auto 3D real visto desde arriba
+    c.drawImage(top, -top.bw*s/2, -top.bl*s/2, top.bw*s, top.bl*s); c.shadowColor = 'transparent';
+  } else if (d.kind === 'car' || d.kind === 'gt'){
+    if (d.glb) carModel(d);
     c.fillStyle = '#111'; for (const [sx, sy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){ rrect(c, sx*w/2 - (sx > 0 ? 6*s : -6*s) - 7*s, sy*l*.3 - 16*s, 14*s, 32*s, 3*s); c.fill(); }
     rrect(c, -w/2, -l/2, w, l, Math.min(w, l)*.18); c.fillStyle = d.color; c.fill(); c.shadowColor = 'transparent';
     c.fillStyle = 'rgba(22,30,38,.85)'; rrect(c, -w*.4, l*.06, w*.8, l*.2, 8*s); c.fill(); rrect(c, -w*.38, -l*.34, w*.76, l*.13, 8*s); c.fill();
@@ -1968,7 +1972,7 @@ function carModel(d){
     const sz = bb.getSize(new THREE.Vector3()), k = (d.l/100)/sz.z, c = bb.getCenter(new THREE.Vector3());
     const wrap = new THREE.Group(); root.position.set(-c.x*k, -bb.min.y*k, -c.z*k); root.scale.setScalar(k); root.rotation.y = d.yaw || 0; wrap.add(root);
     root.traverse(o => { if (o.isMesh){ o.userData.shared = true; if (d.paint && d.paint.test(o.material?.name || '')) o.userData.paint = true; } });
-    m.scene = wrap; if (R3 && !cv3.hidden) build3D(); m.cbs.forEach(f => f()); return wrap;
+    m.scene = wrap; if (R3 && !cv3.hidden) build3D(); if (!cv.hidden) draw2D(); m.cbs.forEach(f => f()); return wrap;
   }).catch(e => { m.failed = true; console.warn('Auto 3D no disponible:', d.glb, e); });
   return m;
 }
@@ -1979,6 +1983,25 @@ function instCar(d, color, env){
     if (!mm){ mm = src.clone(); if (env){ mm.envMap = env; mm.envMapIntensity = .9; } if (o.userData.paint){ mm.color.copy(paint); mm.map = null; } cache.set(src, mm); }
     o.material = mm; });
   return g;
+}
+// Vista desde arriba del modelo real para el plano 2D: se dibuja una vez por modelo y color (largo hacia +y, frente abajo como el dibujo 2D)
+const TOPS = new Map(); let topR = null;
+function carTop(d, color){
+  const m = MODELS.get(d.glb); if (!m?.scene) return null;
+  const key = d.glb + color; if (TOPS.has(key)) return TOPS.get(key);
+  let out = null;
+  try {
+    if (!topR){ topR = new THREE.WebGLRenderer({alpha:true, antialias:true, preserveDrawingBuffer:true}); topR.outputEncoding = THREE.sRGBEncoding; topR.setClearColor(0x000000, 0); }
+    const car = instCar(d, color, carEnv(topR)), sc = new THREE.Scene(); sc.add(car);
+    sc.add(new THREE.HemisphereLight(0xffffff, 0x8a9096, 1.05)); const sun = new THREE.DirectionalLight(0xffffff, .9); sun.position.set(-1, 4, 1.5); sc.add(sun);
+    const bb = new THREE.Box3().setFromObject(car), sz = bb.getSize(new THREE.Vector3()), cx = (bb.min.x + bb.max.x)/2, cz = (bb.min.z + bb.max.z)/2, PX = 90;
+    const cam = new THREE.OrthographicCamera(-sz.x/2, sz.x/2, sz.z/2, -sz.z/2, .1, 20); cam.up.set(0, 0, -1); cam.position.set(cx, bb.max.y + 5, cz); cam.lookAt(cx, 0, cz);
+    topR.setPixelRatio(1); topR.setSize(Math.round(sz.x*PX), Math.round(sz.z*PX), false); topR.render(sc, cam);
+    out = document.createElement('canvas'); out.width = topR.domElement.width; out.height = topR.domElement.height; out.getContext('2d').drawImage(topR.domElement, 0, 0);
+    out.bw = sz.x*100; out.bl = sz.z*100;   // tamaño real en cm (con espejos)
+    const seen = new Set(); car.traverse(o => { if (o.isMesh && !seen.has(o.material)){ seen.add(o.material); o.material.dispose(); } });
+  } catch (e){ console.warn('Vista 2D del auto no disponible:', d.glb, e); }
+  TOPS.set(key, out); return out;
 }
 // Reflejos para la pintura: un cielo de estudio dibujado en un canvas (uno por cada visor 3D)
 const ENV = new WeakMap();
