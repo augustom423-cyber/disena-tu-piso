@@ -1208,8 +1208,9 @@ function validPoly(P, ref){ const n = P.length, b = bbox(P);
   if (big(b.w, rb.w) || big(b.h, rb.h) || small(b.w, rb.w) || small(b.h, rb.h)) return false;
   for (let i = 0; i < n; i++){ const a = P[i], c = P[(i + 1) % n], ra = ref[i], rc = ref[(i + 1) % n];
     const len = Math.hypot(c[0]-a[0], c[1]-a[1]); if (len < 30 && len < Math.hypot(rc[0]-ra[0], rc[1]-ra[1]) - .5) return false;   // una pared no puede quedar de menos de 1′ (si ya era más corta, solo no puede encogerse más)
-    if (S.shape !== 'free' && (Math.sign(Math.round(c[0]-a[0])) !== Math.sign(Math.round(rc[0]-ra[0])) || Math.sign(Math.round(c[1]-a[1])) !== Math.sign(Math.round(rc[1]-ra[1])))) return false; }
-  if (S.shape === 'free'){ let sa = 0; for (let i = 0; i < n; i++){ const [x1, y1] = P[i], [x2, y2] = P[(i + 1) % n]; sa += x1*y2 - x2*y1; } if (sa <= 0) return false; } // mantiene el sentido de las paredes
+  }
+  // mantiene el sentido de las paredes (sin voltear el espacio); un recorte sí puede pasar al otro lado (p. ej. subir la pared izquierda por encima de la derecha)
+  { const sg = Q => { let sa = 0; for (let i = 0; i < Q.length; i++){ const [x1, y1] = Q[i], [x2, y2] = Q[(i + 1) % Q.length]; sa += x1*y2 - x2*y1; } return Math.sign(sa); }; if (sg(P) !== sg(ref) || sg(P) === 0) return false; }
   for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++){ if (i === 0 && j === n - 1) continue; if (segCross(P[i], P[(i+1)%n], P[j], P[(j+1)%n])) return false; }
   return true; }
 const snapU = v => { const st = S.units === 'm' ? 1 : 2.54; return Math.round(v/st)*st; };
@@ -1284,7 +1285,7 @@ addEventListener('pointermove', ev => { if (!mDrag || pinch) return; const svg =
     if (best){ S.pts = best.map(q => [snapU(q[0]), snapU(q[1])]); if (!validPoly(S.pts, P0)) S.pts = best; tileCache.key = ''; } }
   else { S.pts = P1; tileCache.key = ''; }
   renderMeasure(); $('#v-measure svg').style.outline = ok ? '' : '3px solid var(--danger)';
-  if (!ok) mDrag.blocked = true;
+  mDrag.blocked = !ok;   // solo avisa si al soltar quedó trabado (al pasar un recorte al otro lado hay un tramo que no vale)
   const f = document.activeElement; if (!f || f.tagName !== 'INPUT') renderInspector(); });
 const endM = () => { if (!mDrag) return; const blocked = mDrag.blocked; mDrag = null; afterDims(); if (blocked) toast(`Hasta ahí: máximo ${CONFIG.maxFt} × ${CONFIG.maxFt}′, sin cruzar paredes.`); };
 addEventListener('pointerup', endM); addEventListener('pointercancel', endM);
