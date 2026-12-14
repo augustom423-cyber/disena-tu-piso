@@ -1211,7 +1211,7 @@ function renderMeasure(){
   const k = mView.w/Math.max(r.width, 1);
   let s = `<svg class="plan" viewBox="${mView.x} ${mView.y} ${mView.w} ${mView.h}" role="group" aria-label="Plano con medidas. Usa Tab para elegir una esquina o una pared y las flechas para moverla."><g id="mrot" transform="rotate(${UI.rot*180/Math.PI} ${mView.x + mView.w/2} ${mView.y + mView.h/2})">`;
   s += `<defs><pattern id="tg" x="${floorTiles().gx}" y="${floorTiles().gy}" width="${TILE}" height="${TILE}" patternUnits="userSpaceOnUse"><path d="M${TILE} 0V${TILE}H0" fill="none" stroke="#c3ccc6" stroke-width="${k}"/></pattern><clipPath id="pc"><polygon points="${pstr(P)}"/></clipPath></defs>`;
-  s += `<polygon points="${pstr(P)}" fill="rgba(255,255,255,.7)"/><rect x="${b.x0}" y="${b.y0}" width="${b.w}" height="${b.h}" fill="url(#tg)" clip-path="url(#pc)"/>`;
+  s += `<polygon points="${pstr(P)}" fill="rgba(255,255,255,.7)"/>`;
   s += `<polygon points="${pstr(P)}" fill="none" stroke="#121a15" stroke-width="${wall ? 8*k : 2.5*k}" stroke-linejoin="miter" ${wall ? '' : `stroke-dasharray="${8*k} ${6*k}"`}/>`;
   const hw = mDrag ? (mDrag.kind === 'wall' ? mDrag.i : -1) : (UI.mSel?.kind === 'wall' && document.activeElement?.closest?.('.walls') ? UI.mSel.i : -1);   // pared resaltada (al arrastrarla o al escribir su medida)
   if (hw >= 0 && hw < P.length){ const e = edgeInfo(P, hw); if (e) s += `<line x1="${e.p1[0]}" y1="${e.p1[1]}" x2="${e.p2[0]}" y2="${e.p2[1]}" stroke="${ACCENT}" stroke-width="${8*k}" stroke-linecap="round"/>`; }
