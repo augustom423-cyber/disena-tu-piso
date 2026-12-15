@@ -889,9 +889,9 @@ function startHero3D(){
     for (let j = 0; j < NJ; j++) for (let i = 0; i < NI; i++){ const k = j*NI + i, cc = PATS[0](i, j); cur[k] = cc.clone(); from[k] = cc.clone(); start[k] = -1;
       dummy.position.set(-FW/2 + T/2 + i*T, .0175, -FL/2 + T/2 + j*T); dummy.updateMatrix(); tiles.setMatrixAt(k, dummy.matrix); tiles.setColorAt(k, cc); }
     // el auto deportivo eléctrico estacionado
-    const d = objDef('gtelec'), car = new THREE.Group(); buildGT(car, d, d.w*.01, d.l*.01, d.h*.01); car.position.set(0, .035, .55); car.rotation.y = 0; g.add(car);
+    const d = Object.assign({}, objDef('gtelec'), {color:'#f2f3f3'}), car = new THREE.Group(); buildGT(car, d, d.w*.01, d.l*.01, d.h*.01); car.position.set(0, .035, .55); car.rotation.y = 0; g.add(car);
     // el superdeportivo 3D real reemplaza al dibujado cuando termina de bajar (después de que la portada ya se ve)
-    setTimeout(() => { const sd = objDef('superdep'), m = carModel(sd), swap = () => { if (!m.scene) return; car.clear(); car.add(instCar(sd, sd.color, carEnv(renderer))); }; m.scene ? swap() : m.cbs.push(swap); }, 700);
+    setTimeout(() => { const sd = objDef('superdep'), m = carModel(sd), swap = () => { if (!m.scene) return; car.clear(); car.add(instCar(sd, '#f2f3f3', carEnv(renderer))); /* en la portada va blanco */ }; m.scene ? swap() : m.cbs.push(swap); }, 700);
     host.innerHTML = ''; host.append(c);
     let t0 = performance.now(), nextSwap = t0 + 2600, raf = 0, angle = 0, drag = null;
     let lastW = 0; const resize = () => { const w = Math.round(host.clientWidth || 600); if (w === lastW) return; lastW = w; const h = Math.round(w/1.25); renderer.setSize(w, h, false); cam.aspect = w/h; cam.updateProjectionMatrix(); };
