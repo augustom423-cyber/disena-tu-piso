@@ -769,8 +769,8 @@ function floorTiles(){
   return tileCache = {key, list, set, full, ni, nj, i0, j0, gx, gy};
 }
 function tileColor(i, j){
-  // Antes de llegar a "Diseña tu piso" el piso se ve de un solo color (en el paso 1 siempre): el diseño se escoge en el paso 5
-  const pi = STEPS.findIndex(s => s.id === 'paint'); if (UI.step === 0 || UI.maxStep < pi) return S.colA;
+  // Antes de llegar a "Diseña tu piso" el piso se ve de un solo color: el diseño se escoge en el paso 5
+  const pi = STEPS.findIndex(s => s.id === 'paint'); if (UI.maxStep < pi) return S.colA;
   const k = i+','+j; if (S.tiles[k]) return S.tiles[k];
   const {ni, nj, i0, j0} = floorTiles(), pat = PATTERNS.find(p => p.id === S.pattern) || PATTERNS[0];
   const v = pat.f(i - i0, j - j0, ni, nj); return v === 'B' ? S.colB : v === 'C' ? (S.colC || 'Rojo') : S.colA;
@@ -1378,7 +1378,7 @@ $('#v-measure').addEventListener('wheel', onWheel, {passive:false});
 const W2S = (x, y, T=T2) => [x*T.s + T.ox, y*T.s + T.oy];
 const S2W = (px0, py0) => { const [px, py] = unrot(px0, py0); return [(px*T2.dpr - T2.ox)/T2.s, (py*T2.dpr - T2.oy)/T2.s]; };
 function pathPoly(c, P, T){ c.beginPath(); P.forEach(([x,y], i) => { const X = x*T.s + T.ox, Y = y*T.s + T.oy; i ? c.lineTo(X,Y) : c.moveTo(X,Y); }); c.closePath(); }
-const CUT_FILL = '#3b443f';   // fondo bajo las losas (las losas cortadas se dibujan a la medida del corte, como en Swisstrax)
+const CUT_FILL = '#3b443f', CONCRETE = '#c9ccc6';   // fondo bajo las losas (las losas cortadas se dibujan a la medida del corte, como en Swisstrax)
 function drawFloor(c, T, opts={}){
   const P = poly(), tl = floorTiles(), ts = TILE*T.s;
   // Como en Swisstrax: se dibujan todas las losas que se cuentan; las de los bordes se ven cortadas a la medida de la pared.
@@ -1428,7 +1428,10 @@ function draw2D(){
   if (UI.rot){ const cx = cv.width/2, cy = cv.height/2, co = Math.cos(UI.rot), si = Math.sin(UI.rot); c.setTransform(co, si, -si, co, cx - co*cx + si*cy, cy - si*cx - co*cy); }
   c.save(); c.shadowColor = 'rgba(16,28,20,.25)'; c.shadowBlur = 24*T.dpr; c.shadowOffsetY = 10*T.dpr; pathPoly(c, P, T); c.fillStyle = '#3b443f'; c.fill(); c.restore();
   if (garage){ pathPoly(c, P, T); c.lineJoin = 'miter'; c.miterLimit = 10; c.strokeStyle = '#1d2922'; c.lineWidth = (CONFIG.wallT*2 + 4)*T.s; c.stroke(); c.strokeStyle = wallCol(S.wall).hex; c.lineWidth = CONFIG.wallT*2*T.s; c.stroke(); }
-  drawFloor(c, T, {rect: paintRect});
+  // Paso 1: el espacio vacío (piso de concreto, sin losas ni medidas); las losas y las medidas vienen después
+  const empty = id === 'space';
+  if (empty){ pathPoly(c, P, T); c.fillStyle = CONCRETE; c.fill(); }
+  else drawFloor(c, T, {rect: paintRect});
   drawRamps(c, T);
   if (id === 'ramps'){ P.forEach((_, i) => { const e = edgeInfo(P, i), on = S.ramps[i] != null, a = W2S(...e.p1), b = W2S(...e.p2);
       c.save(); c.lineCap = 'round'; c.lineWidth = 10*T.dpr; c.strokeStyle = on ? 'rgba(211,255,0,.0)' : 'rgba(211,255,0,.55)'; c.setLineDash(on ? [] : [2*T.dpr, 12*T.dpr]); c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); c.restore();
@@ -1438,7 +1441,7 @@ function draw2D(){
       if (on){ c.moveTo(m[0] - u, m[1]); c.lineTo(m[0] - u*.25, m[1] + u*.8); c.lineTo(m[0] + u, m[1] - u*.7); } else { c.moveTo(m[0] - u, m[1]); c.lineTo(m[0] + u, m[1]); c.moveTo(m[0], m[1] - u); c.lineTo(m[0], m[1] + u); } c.stroke(); }); }
   if (garage) S.openings.forEach(o => drawOpening(c, T, P, o));
   S.objects.forEach(o => drawObject(c, T, o));
-  drawDims(c, T, P, id);
+  if (!empty) drawDims(c, T, P, id);
   if (id === 'paint' && UI.cursor && document.activeElement === cv){ const [i, j] = UI.cursor, ts = TILE*T.s, tl = floorTiles(), X = (tl.gx + i*TILE)*T.s + T.ox, Y = (tl.gy + j*TILE)*T.s + T.oy;
     c.lineWidth = 3*T.dpr; c.strokeStyle = '#fff'; c.strokeRect(X + 1.5*T.dpr, Y + 1.5*T.dpr, ts - 3*T.dpr, ts - 3*T.dpr); c.strokeStyle = ACCENT; c.setLineDash([5*T.dpr, 4*T.dpr]); c.strokeRect(X + 1.5*T.dpr, Y + 1.5*T.dpr, ts - 3*T.dpr, ts - 3*T.dpr); c.setLineDash([]);
     if (UI.rectStart){ const [a, b2] = [UI.rectStart, UI.cursor]; c.fillStyle = 'rgba(211,255,0,.3)'; c.fillRect((tl.gx + Math.min(a[0], b2[0])*TILE)*T.s + T.ox, (tl.gy + Math.min(a[1], b2[1])*TILE)*T.s + T.oy, (Math.abs(a[0] - b2[0]) + 1)*ts, (Math.abs(a[1] - b2[1]) + 1)*ts); } }
@@ -1588,7 +1591,7 @@ function renderOverlay(){
   const chip = h(`<div class="stage-chip"></div>`); ov.append(chip);
   if (id === 'measure' && innerWidth <= 860) chip.hidden = true;   // en el celular, en Medidas, el aviso taparía las medidas (el panel ya muestra el tamaño)
   const b = bbox(poly());
-  chip.innerHTML = `<b>${fmt(b.h)} × ${fmt(b.w)}</b><span>${fmtArea(area(poly()))}</span>${UI.view === '3d' ? `<span>${navHint()} · pellizca para acercar</span>` : hintFor(id)}`;
+  chip.innerHTML = `${id === 'space' ? '' : `<b>${fmt(b.h)} × ${fmt(b.w)}</b><span>${fmtArea(area(poly()))}</span>`}${UI.view === '3d' ? `<span>${navHint()} · pellizca para acercar</span>` : hintFor(id)}`;
   if (UI.view === '3d' && !window.THREE) add(h(`<div class="webgl-note">La vista 3D necesita conexión a internet la primera vez.</div>`));
   if (UI.view !== '2d' || !UI.sel) return;
   if (UI.sel.kind === 'open'){ const o = S.openings.find(x => x.id === UI.sel.id); if (!o) return;
@@ -2048,8 +2051,9 @@ function build3D(){
     sh.fragmentShader = 'uniform sampler2D detailMap; uniform vec2 tileRepeat; uniform float lift;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       vec3 dtl = texture2D(detailMap, vUv * tileRepeat).rgb; float lu = dot(diffuseColor.rgb, vec3(.2126,.7152,.0722));
       diffuseColor.rgb *= dtl; diffuseColor.rgb = mix(diffuseColor.rgb, 1.0 - (1.0 - diffuseColor.rgb) * (1.0 - dtl * lift), step(lu, .05));`); };
-  const floor = new THREE.Mesh(fg, fm); floor.rotation.x = -Math.PI/2; floor.position.y = .03; g.add(floor);
-  const slab = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, {depth:.06, bevelEnabled:false}), mat('#2b322e')); slab.rotation.x = -Math.PI/2; slab.position.y = -.045; g.add(slab);
+  const empty = STEPS[UI.step].id === 'space';   // paso 1: espacio vacío, solo el piso de concreto
+  if (!empty){ const floor = new THREE.Mesh(fg, fm); floor.rotation.x = -Math.PI/2; floor.position.y = .03; g.add(floor); }
+  const slab = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, {depth:.06, bevelEnabled:false}), mat(empty ? '#8e938d' : '#2b322e', {roughness:.95})); slab.rotation.x = -Math.PI/2; slab.position.y = -.045; g.add(slab);
   rampRuns().forEach(rr => { const e = rr.e, m = mat(col(rr.color).hex, {roughness:.9});
     for (let k = 0; k < rr.count; k++){ const wk = Math.min(TILE, e.len - k*TILE), cx = e.p1[0] + e.dx*(k*TILE + wk/2) + e.nx*RAMP_D/2, cy = e.p1[1] + e.dy*(k*TILE + wk/2) + e.ny*RAMP_D/2;
       const box = new THREE.Mesh(new THREE.BoxGeometry((wk - .4)*M, .012, RAMP_D*M), m); box.position.set(cx*M, .02, cy*M); box.rotation.y = -Math.atan2(e.dy, e.dx); g.add(box); } });
