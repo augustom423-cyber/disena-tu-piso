@@ -779,13 +779,25 @@ function loadImg(k){ if (IMG[k]) return IMG[k]; const im = new Image(); im.onloa
 const texReady = {};
 TEX.regTile = REGTILE;
 ['regTile','solidDetail','ramp','regular','solid','flat'].forEach(loadImg);
+// Textura reducida por pasos (mitad en mitad) al tamaño real de la losa en pantalla: al alejar el plano
+// la losa se ve nítida en vez de borrosa o con granitos (drawImage directo de 512 px a 20 px pierde detalle).
+const MIPS = {};
+function texAt(k, s){
+  const im = IMG[k], n = Math.max(4, Math.round(s)), key = k + n; if (MIPS[key]) return MIPS[key];
+  let src = im, w = im.naturalWidth || im.width;
+  while (w/2 >= n){ w = Math.round(w/2); const t = document.createElement('canvas'); t.width = t.height = w; const x = t.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, w, w); src = t; }
+  const out = document.createElement('canvas'); out.width = out.height = n; const x = out.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, n, n);
+  if (Object.keys(MIPS).length > 400) for (const q in MIPS) delete MIPS[q];
+  return MIPS[key] = out;
+}
 function drawTileTexture(c, x, y, s){
   if (s < 5) return;
+  const big = s > 160, tex = k => big ? IMG[k] : texAt(k, s);
   if (S.model === 'regular' && texReady.regTile){ // ranuras diagonales: la superficie toma el color y las ranuras quedan oscuras
-    c.globalCompositeOperation = 'multiply'; c.drawImage(IMG.regTile, x, y, s, s);
-    if (c.fillStyle && lum(String(c.fillStyle).length === 7 ? c.fillStyle : '#808080') < .25){ c.globalCompositeOperation = 'screen'; c.globalAlpha = .16; c.drawImage(IMG.regTile, x, y, s, s); c.globalAlpha = 1; }
+    c.globalCompositeOperation = 'multiply'; c.drawImage(tex('regTile'), x, y, s, s);
+    if (c.fillStyle && lum(String(c.fillStyle).length === 7 ? c.fillStyle : '#808080') < .25){ c.globalCompositeOperation = 'screen'; c.globalAlpha = .16; c.drawImage(tex('regTile'), x, y, s, s); c.globalAlpha = 1; }
     c.globalCompositeOperation = 'source-over'; }
-  else if (S.model === 'solida' && texReady.solidDetail){ c.globalCompositeOperation = 'multiply'; c.drawImage(IMG.solidDetail, x, y, s, s); c.globalCompositeOperation = 'source-over'; }
+  else if (S.model === 'solida' && texReady.solidDetail){ c.globalCompositeOperation = 'multiply'; c.drawImage(tex('solidDetail'), x, y, s, s); c.globalCompositeOperation = 'source-over'; }
   else { const g = c.createLinearGradient(x, y, x+s, y+s); g.addColorStop(0,'rgba(255,255,255,.14)'); g.addColorStop(1,'rgba(0,0,0,.10)'); c.fillStyle = g; c.fillRect(x, y, s, s); }
 }
 
@@ -1370,9 +1382,9 @@ function drawFloor(c, T, opts={}){
   // Como en Swisstrax: se dibujan todas las losas que se cuentan; las de los bordes se ven cortadas a la medida de la pared.
   c.save(); pathPoly(c, P, T); c.clip(); c.fillStyle = CUT_FILL; c.fillRect(-1e5, -1e5, 3e5, 3e5);
   const cw = c.canvas.width, ch = c.canvas.height;
-  for (const [i, j] of tl.list){ const X = (tl.gx + i*TILE)*T.s + T.ox, Y = (tl.gy + j*TILE)*T.s + T.oy; if (!UI.rot && (X > cw || Y > ch || X + ts < 0 || Y + ts < 0)) continue; c.fillStyle = col(tileColor(i, j)).hex; c.fillRect(X, Y, ts + .5, ts + .5); drawTileTexture(c, X, Y, ts); }
-  if (ts > 8){ c.strokeStyle = 'rgba(0,0,0,.2)'; c.lineWidth = Math.max(1, T.dpr*.6); c.beginPath();   // juntas entre losas (también las cortadas)
-    for (const [i, j] of tl.list){ c.rect((tl.gx + i*TILE)*T.s + T.ox, (tl.gy + j*TILE)*T.s + T.oy, ts, ts); } c.stroke(); }
+  for (const [i, j] of tl.list){ const X = (tl.gx + i*TILE)*T.s + T.ox, Y = (tl.gy + j*TILE)*T.s + T.oy; if (!UI.rot && (X > cw || Y > ch || X + ts < 0 || Y + ts < 0)) continue; c.fillStyle = col(tileColor(i, j)).hex; if (UI.rot){ c.fillRect(X, Y, ts + .5, ts + .5); drawTileTexture(c, X, Y, ts); } else { const x0 = Math.round(X), y0 = Math.round(Y), w = Math.round((tl.gx + (i+1)*TILE)*T.s + T.ox) - x0, hh = Math.round((tl.gy + (j+1)*TILE)*T.s + T.oy) - y0; c.fillRect(x0, y0, w, hh); drawTileTexture(c, x0, y0, w); } }
+  if (ts > 8){ c.strokeStyle = 'rgba(0,0,0,.2)'; c.lineWidth = UI.rot ? Math.max(1, T.dpr*.6) : Math.max(1, Math.round(T.dpr*.6)); c.beginPath();   // juntas entre losas (también las cortadas)
+    for (const [i, j] of tl.list){ const X = (tl.gx + i*TILE)*T.s + T.ox, Y = (tl.gy + j*TILE)*T.s + T.oy; if (UI.rot) c.rect(X, Y, ts, ts); else { const o = c.lineWidth % 2 ? .5 : 0, x0 = Math.round(X) + o, y0 = Math.round(Y) + o; c.rect(x0, y0, Math.round((tl.gx + (i+1)*TILE)*T.s + T.ox) + o - x0, Math.round((tl.gy + (j+1)*TILE)*T.s + T.oy) + o - y0); } } c.stroke(); }
   if (opts.rect){ const [a, b2] = opts.rect; c.fillStyle = 'rgba(211,255,0,.28)'; c.strokeStyle = ACCENT; c.lineWidth = 2*T.dpr;
     const x0 = (tl.gx + Math.min(a[0], b2[0])*TILE)*T.s + T.ox, y0 = (tl.gy + Math.min(a[1], b2[1])*TILE)*T.s + T.oy, w = (Math.abs(a[0]-b2[0]) + 1)*ts, hh = (Math.abs(a[1]-b2[1]) + 1)*ts; c.fillRect(x0, y0, w, hh); c.strokeRect(x0, y0, w, hh); }
   c.restore();
