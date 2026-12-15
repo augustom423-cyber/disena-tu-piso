@@ -769,6 +769,8 @@ function floorTiles(){
   return tileCache = {key, list, set, full, ni, nj, i0, j0, gx, gy};
 }
 function tileColor(i, j){
+  // Antes de llegar a "Diseña tu piso" el piso se ve de un solo color (en el paso 1 siempre): el diseño se escoge en el paso 5
+  const pi = STEPS.findIndex(s => s.id === 'paint'); if (UI.step === 0 || UI.maxStep < pi) return S.colA;
   const k = i+','+j; if (S.tiles[k]) return S.tiles[k];
   const {ni, nj, i0, j0} = floorTiles(), pat = PATTERNS.find(p => p.id === S.pattern) || PATTERNS[0];
   const v = pat.f(i - i0, j - j0, ni, nj); return v === 'B' ? S.colB : v === 'C' ? (S.colC || 'Rojo') : S.colA;
