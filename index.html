@@ -783,6 +783,25 @@ function tileColor(i, j){
 const IMG = {};
 function loadImg(k){ if (IMG[k]) return IMG[k]; const im = new Image(); im.onload = () => { texReady[k] = true; refresh(); }; im.src = TEX[k]; return IMG[k] = im; }
 const texReady = {};
+// Losa Flat: franjas anchas en diagonal que forman rombos alrededor del centro (cuatro cuadros divididos por nervios),
+// con el fondo de la rejilla visible entre franjas. Se dibuja por código (blanco = franja; se multiplica por el color).
+function flatTileCanvas(){
+  const N = 512, SS = 2, M = N*SS, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), img = x.createImageData(N, N), d = img.data;
+  const P = 25*SS, G = 9*SS, RIM = 7*SS, RIB = 3*SS, h = M/2;
+  const val = (px, py) => {
+    const u = px - h + .5, v = py - h + .5, au = Math.abs(u), av = Math.abs(v), edge = Math.min(px, py, M-1-px, M-1-py);
+    if (edge < RIM) return edge < SS*1.5 ? .78 : .97;                                         // marco de la losa
+    if (au < RIB || av < RIB) return au < SS*.8 || av < SS*.8 ? .8 : .95;                     // nervios del centro a los bordes
+    if (au + av < P*.55) return au + av < P*.3 ? .9 : .45;                                       // centro: un rombito con su hueco
+    const ph = (au + av) % P;
+    if (ph < G){ const w = (au - av + 4*M) % (16*SS) < 3*SS ? .55 : .24; return ph < SS || ph > G - SS ? w*.8 : w; }  // hueco: se ve el fondo con su rejilla
+    return ph < G + 2*SS ? 1 : ph > P - 2*SS ? .84 : .95;                                        // franja con su canto
+  };
+  for (let y = 0; y < N; y++) for (let X = 0; X < N; X++){ let t = 0; for (let j = 0; j < SS; j++) for (let i = 0; i < SS; i++) t += val(X*SS + i, y*SS + j);
+    const g = Math.round(255*t/(SS*SS)), k = (y*N + X)*4; d[k] = d[k+1] = d[k+2] = g; d[k+3] = 255; }
+  x.putImageData(img, 0, 0); return c;
+}
+IMG.flatTile = flatTileCanvas(); texReady.flatTile = true;
 TEX.regTile = REGTILE;
 ['regTile','solidDetail','ramp','regular','solid','flat'].forEach(loadImg);
 // Textura reducida por pasos (mitad en mitad) al tamaño real de la losa en pantalla: al alejar el plano
@@ -804,6 +823,10 @@ function drawTileTexture(c, x, y, s){
     if (c.fillStyle && lum(String(c.fillStyle).length === 7 ? c.fillStyle : '#808080') < .25){ c.globalCompositeOperation = 'screen'; c.globalAlpha = .16; c.drawImage(tex('regTile'), x, y, s, s); c.globalAlpha = 1; }
     c.globalCompositeOperation = 'source-over'; }
   else if (S.model === 'solida' && texReady.solidDetail){ c.globalCompositeOperation = 'multiply'; c.drawImage(tex('solidDetail'), x, y, s, s); c.globalCompositeOperation = 'source-over'; }
+  else if (S.model === 'flat'){ const dark = c.fillStyle && lum(String(c.fillStyle).length === 7 ? c.fillStyle : '#808080') < .25;
+    c.globalCompositeOperation = 'multiply'; c.drawImage(tex('flatTile'), x, y, s, s);
+    if (dark){ c.globalCompositeOperation = 'screen'; c.globalAlpha = .2; c.drawImage(tex('flatTile'), x, y, s, s); c.globalAlpha = 1; }
+    c.globalCompositeOperation = 'source-over'; }
   else { const g = c.createLinearGradient(x, y, x+s, y+s); g.addColorStop(0,'rgba(255,255,255,.14)'); g.addColorStop(1,'rgba(0,0,0,.10)'); c.fillStyle = g; c.fillRect(x, y, s, s); }
 }
 
@@ -2050,7 +2073,7 @@ function build3D(){
   const shape = new THREE.Shape(P.map(([x, y]) => new THREE.Vector2(x*M, -y*M))), fg = new THREE.ShapeGeometry(shape), uv = fg.attributes.uv, pos = fg.attributes.position;
   for (let k = 0; k < pos.count; k++){ const x = pos.getX(k)/M, y = -pos.getY(k)/M; uv.setXY(k, (x - gx0)/(tl.ni*TILE), 1 - (y - gy0)/(tl.nj*TILE)); }
   const fm = new THREE.MeshStandardMaterial({map:colorTex, roughness:.72});
-  fm.onBeforeCompile = sh => { sh.uniforms.detailMap = {value:detailTex}; sh.uniforms.tileRepeat = {value:new THREE.Vector2(tl.ni, tl.nj)}; sh.uniforms.lift = {value:S.model === 'regular' ? .045 : 0};
+  fm.onBeforeCompile = sh => { sh.uniforms.detailMap = {value:detailTex}; sh.uniforms.tileRepeat = {value:new THREE.Vector2(tl.ni, tl.nj)}; sh.uniforms.lift = {value:S.model === 'regular' || S.model === 'flat' ? .045 : 0};
     sh.fragmentShader = 'uniform sampler2D detailMap; uniform vec2 tileRepeat; uniform float lift;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       vec3 dtl = texture2D(detailMap, vUv * tileRepeat).rgb; float lu = dot(diffuseColor.rgb, vec3(.2126,.7152,.0722));
       diffuseColor.rgb *= dtl; diffuseColor.rgb = mix(diffuseColor.rgb, 1.0 - (1.0 - diffuseColor.rgb) * (1.0 - dtl * lift), step(lu, .05));`); };
@@ -2167,6 +2190,7 @@ function detailCanvas(){ // textura de una losa (multiplica el color) con su jun
   const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 512, 512);
   if (S.model === 'regular' && texReady.regTile) x.drawImage(IMG.regTile, 0, 0, 512, 512);
   else if (S.model === 'solida' && texReady.solidDetail) x.drawImage(IMG.solidDetail, 0, 0, 512, 512);
+  else if (S.model === 'flat') x.drawImage(IMG.flatTile, 0, 0, 512, 512);
   else { const g = x.createLinearGradient(0, 0, 512, 512); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#e4e4e4'); x.fillStyle = g; x.fillRect(0, 0, 512, 512); }
   x.strokeStyle = 'rgba(0,0,0,.28)'; x.lineWidth = 2; x.strokeRect(1, 1, 510, 510); return c; }   // junta fina: las losas quedan pegadas, como en la instalación real
 function garageTex(){ const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#f7f8f6'; x.fillRect(0, 0, 256, 256);
